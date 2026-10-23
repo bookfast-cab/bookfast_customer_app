@@ -15,6 +15,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
+import 'package:vibration/vibration.dart';
 import '../handlers/app_socket_handler.dart';
 import '../services/networking/api_constants.dart';
 import '../services/networking/api_handler.dart';
@@ -57,6 +58,11 @@ class TripDetailController extends GetxController {
 
   Timer? _ringtoneTimer;
   bool isTripCancelled = false;
+
+  var isSosActive = false.obs;
+  var isSosLoading = false.obs;
+  Timer? _sosHapticTimer;
+  Timer? _sosLocationTimer;
 
 
   void onMapCreated(GoogleMapController controller) {
@@ -189,6 +195,9 @@ class TripDetailController extends GetxController {
       /// listen for driver ride cancelled
       _appSocketHandler.socket.on('tripCancelled', (data) async {
         print("Ride cancelled data: ${jsonEncode(data)}");
+        stopSosVibration();
+        _stopSosLocationUpdates();
+        isSosActive.value = false;
         if (!isRingtonePlaying) {
           await _playRingtone();
           _startRingtoneTimer();
@@ -212,6 +221,9 @@ class TripDetailController extends GetxController {
       /// listen for driver ride completed
       _appSocketHandler.socket.on('rideCompleted', (data) {
         print("Ride Completed data: ${jsonEncode(data)}");
+        stopSosVibration();
+        _stopSosLocationUpdates();
+        isSosActive.value = false;
         Navigator.pushAndRemoveUntil(
           Get.overlayContext!,
           MaterialPageRoute(
@@ -225,6 +237,9 @@ class TripDetailController extends GetxController {
       /// listen for driver ride completed
       _appSocketHandler.socket.on('noDriver', (data) {
         print("Ride Completed data: ${jsonEncode(data)}");
+        stopSosVibration();
+        _stopSosLocationUpdates();
+        isSosActive.value = false;
         Navigator.pushAndRemoveUntil(
           Get.overlayContext!,
           MaterialPageRoute(
@@ -250,10 +265,39 @@ class TripDetailController extends GetxController {
         tripDetail.refresh();
         _startCountdownTimer();
       });
+
+      /// listen for admin/system SOS stopped
+      _appSocketHandler.socket.on('sosStopped', (data) {
+        stopSosVibration();
+        _stopSosLocationUpdates();
+        isSosActive.value = false;
+        isSosLoading.value = false;
+        AppCommonWidgets.showAppToast("Emergency SOS stopped by admin");
+      });
+
+      _appSocketHandler.socket.on('sosClosed', (data) {
+        stopSosVibration();
+        _stopSosLocationUpdates();
+        isSosActive.value = false;
+        isSosLoading.value = false;
+      });
+
+      _appSocketHandler.socket.on('sosStatusUpdate', (data) {
+        final status = data != null ? data['status']?.toString() : null;
+        if (status == 'stopped' || status == 'resolved') {
+          stopSosVibration();
+          _stopSosLocationUpdates();
+          isSosActive.value = false;
+          isSosLoading.value = false;
+        }
+      });
     });
   }
 
   onDisposeCall() {
+    stopSosVibration();
+    _stopSosLocationUpdates();
+    isSosActive.value = false;
     if (_appSocketHandler.isInitialized) {
       _appSocketHandler.socket.off('driverLocationUpdate');
       _appSocketHandler.socket.off('rideStarted');
@@ -261,6 +305,9 @@ class TripDetailController extends GetxController {
       _appSocketHandler.socket.off('rideCompleted');
       _appSocketHandler.socket.off('driverOnTheWay');
       _appSocketHandler.socket.off('driverArrived');
+      _appSocketHandler.socket.off('sosStopped');
+      _appSocketHandler.socket.off('sosClosed');
+      _appSocketHandler.socket.off('sosStatusUpdate');
     }
     stopTickSound();
   }
@@ -337,6 +384,8 @@ class TripDetailController extends GetxController {
   @override
   void onClose() {
     countdownTimer?.cancel();
+    stopSosVibration();
+    _stopSosLocationUpdates();
     _audioPlayer.dispose();
     super.onClose();
   }
@@ -451,7 +500,10 @@ class TripDetailController extends GetxController {
 
   Future<void> setCustomMarkersIcon() async {
     try {
-      final Uint8List markerIcon = await _getBytesFromAsset(AppImages.icMapCar, 80);
+
+      var mapicon = (tripDetail.value.vehicleType == 6) ? AppImages.icMapBike :(tripDetail.value.vehicleType == 5) ? AppImages.icMapAuto : AppImages.icMapCar;
+      
+      final Uint8List markerIcon = await _getBytesFromAsset(mapicon, 80);
       driverIcon = BitmapDescriptor.fromBytes(markerIcon);
 
       pickupIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
@@ -735,4 +787,189 @@ class TripDetailController extends GetxController {
       print("Error drawing pickup to drop polyline: $e");
     }
   }*/
+
+  Future<void> startSos({required String tripId}) async {
+    if (isSosLoading.value || isSosActive.value) return;
+    isSosLoading.value = true;
+    try {
+      final position = currentPosition.value;
+      Map<String, dynamic> body = {
+        'tripId': tripId,
+        'latitude': position?.latitude,
+        'longitude': position?.longitude,
+      };
+
+      var response = await ApiHandler().post(
+        endPoint: ApiConstants.apiCustomerStartSos,
+        data: body,
+        addAuthorization: true,
+        showLoader: false,
+        showErrorMessage: false,
+      );
+
+      if (response != null && (response['success'] == 1 || response['success'] == true)) {
+        isSosActive.value = true;
+        _startSosVibration();
+        _startSosLocationUpdates(tripId: tripId);
+        AppCommonWidgets.showAppToast("Emergency SOS activated!");
+      } else {
+        String msg = response?['message'] ?? "Failed to activate SOS";
+        AppCommonWidgets.showAppToast(msg);
+      }
+    } catch (e) {
+      debugPrint("Error starting SOS: $e");
+      AppCommonWidgets.showAppToast("Failed to activate SOS");
+    } finally {
+      isSosLoading.value = false;
+    }
+  }
+
+  Future<void> cancelSos({required String tripId}) async {
+    if (isSosLoading.value) return;
+    isSosLoading.value = true;
+    try {
+      Map<String, dynamic> body = {
+        'tripId': tripId,
+      };
+
+      var response = await ApiHandler().post(
+        endPoint: ApiConstants.apiCustomerCancelSos,
+        data: body,
+        addAuthorization: true,
+        showLoader: false,
+        showErrorMessage: false,
+      );
+
+      stopSosVibration();
+      _stopSosLocationUpdates();
+      isSosActive.value = false;
+
+      if (response != null && (response['success'] == 1 || response['success'] == true)) {
+        AppCommonWidgets.showAppToast("SOS cancelled successfully");
+      } else {
+        String msg = response?['message'] ?? "SOS cancelled";
+        AppCommonWidgets.showAppToast(msg);
+      }
+    } catch (e) {
+      debugPrint("Error cancelling SOS: $e");
+      stopSosVibration();
+      _stopSosLocationUpdates();
+      isSosActive.value = false;
+      AppCommonWidgets.showAppToast("SOS cancelled");
+    } finally {
+      isSosLoading.value = false;
+    }
+  }
+
+
+   Future<void> _startSosVibration() async {
+
+        await stopSosVibration();
+
+    try {
+
+          bool hasVibrator = await Vibration.hasVibrator().catchError((e) => false);
+
+        if (hasVibrator == true) {
+
+          bool hasCustom = await Vibration.hasCustomVibrationsSupport().catchError((e) => false);
+
+        if (hasCustom == true) {
+
+          await Vibration.vibrate(
+
+            pattern: [0, 1000, 300, 1000],
+
+            intensities: [0, 255, 0, 255],
+
+            repeat: 0,
+
+          ).catchError((e) => null);
+
+        } else {
+
+          await Vibration.vibrate(
+
+            pattern: [0, 1000, 300, 1000],
+
+            repeat: 0,
+
+          ).catchError((e) => null);
+
+        }
+
+        }
+
+        } catch (e) {
+
+        debugPrint("Vibration plugin error: $e");
+
+        }
+
+
+        // 2. Periodic timer fallback for devices or until app is fully re-built
+
+        _sosHapticTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
+
+          try {
+            await HapticFeedback.heavyImpact();
+            await HapticFeedback.vibrate();
+          } catch (_) {}
+        });
+
+        }
+
+        Future<void> stopSosVibration() async {
+        _sosHapticTimer?.cancel();
+        _sosHapticTimer = null;
+
+        try {
+         await Vibration.cancel().catchError((e) => null);
+        } catch (e) {
+          debugPrint("Vibration cancel error: $e");
+        }
+    }
+
+  void _startSosLocationUpdates({required String tripId}) {
+    _stopSosLocationUpdates();
+    _sosLocationTimer = Timer.periodic(const Duration(seconds: 30), (timer) async {
+      if (!isSosActive.value) {
+        timer.cancel();
+        return;
+      }
+      await updateSosLocation(tripId: tripId);
+    });
+  }
+
+  void _stopSosLocationUpdates() {
+    _sosLocationTimer?.cancel();
+    _sosLocationTimer = null;
+  }
+
+  Future<void> updateSosLocation({required String tripId}) async {
+    if (!isSosActive.value) return;
+    try {
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+      currentPosition.value = position;
+
+      Map<String, dynamic> body = {
+        'tripId': tripId,
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+      };
+
+      var response = await ApiHandler().post(
+        endPoint: ApiConstants.apiCustomerUpdateSosLocation,
+        data: body,
+        addAuthorization: true,
+        showLoader: false,
+        showErrorMessage: false,
+      );
+      debugPrint("SOS periodic location update: ${position.latitude}, ${position.longitude}, response: $response");
+    } catch (e) {
+      debugPrint("Error updating SOS location: $e");
+    }
+  }
 }

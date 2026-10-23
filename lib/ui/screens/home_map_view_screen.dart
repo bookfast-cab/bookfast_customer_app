@@ -44,13 +44,17 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
-      await _controller.loadDrCustomMarkers();
+      // Run marker loading in parallel — no need to block location fetch on it
+      _controller.loadDrCustomMarkers();
+
+      // Main location fetch for map camera
       _controller.getCurrentLocation(callback: () {
+        if (_searchDropLocationController.pickAddressController.value.text.isEmpty) {
+          _searchDropLocationController.getCurrentLocation(null);
+        }
         _controller.hitCustomerGetDashBoardApi(callBack: () {});
       });
-      if (_searchDropLocationController.pickAddressController.value.text.isEmpty) {
-        _searchDropLocationController.getCurrentLocation(null);
-      }
+
       final bannerController = Get.put(BannerManagerController());
       bannerController.initSocket();
     });
@@ -117,44 +121,47 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                 Expanded(
                   child: Stack(
                     children: [
-                      // Google Map
+                      // Google Map — always rendered immediately with India center.
+                      // Camera animates to user location once currentPosition is set.
                       Obx(() {
                         final position = _controller.currentPosition.value;
-                        if (position == null) {
-                          return const Center(child: CircularProgressIndicator());
+                        final Set<Marker> markers = {};
+                        if (_searchDropLocationController.pickLat.value != 0.0 &&
+                            _searchDropLocationController.pickLng.value != 0.0) {
+                          markers.add(Marker(
+                            markerId: const MarkerId('pickLocation'),
+                            position: LatLng(
+                              _searchDropLocationController.pickLat.value,
+                              _searchDropLocationController.pickLng.value,
+                            ),
+                          ));
+                          
                         }
+                        if (_controller.selectedMarker.value != null) {
+                          markers.add(_controller.selectedMarker.value!);
+                        }
+                        markers.addAll(_controller.driverMarkers);
+
                         return GoogleMap(
                           onMapCreated: _controller.onMapCreated,
-                          initialCameraPosition: CameraPosition(
-                            target: LatLng(position.latitude, position.longitude),
-                            zoom: 12.0,
-                          ),
-                          markers: {
-                            Marker(
-                              markerId: const MarkerId('currentLocation'),
-                              position: LatLng(position.latitude, position.longitude),
-                            ),
-                            if (_searchDropLocationController.pickLat.value != 0.0 &&
-                                _searchDropLocationController.pickLng.value != 0.0)
-                              Marker(
-                                markerId: const MarkerId('pickLocation'),
-                                position: LatLng(
-                                  _searchDropLocationController.pickLat.value,
-                                  _searchDropLocationController.pickLng.value,
+                          initialCameraPosition: position != null
+                              ? CameraPosition(
+                                  target: LatLng(position.latitude, position.longitude),
+                                  zoom: 14.0,
+                                )
+                              : const CameraPosition(
+                                  target: LatLng(20.5937, 78.9629), // India center fallback
+                                  zoom: 5.0,
                                 ),
-                                icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-                              ),
-                            if (_controller.selectedMarker.value != null) _controller.selectedMarker.value!,
-                            ..._controller.driverMarkers,
-                          },
+                          markers: markers,
                           polylines: _controller.polyline.value != null ? {_controller.polyline.value!} : {},
                           zoomControlsEnabled: false,
                           myLocationEnabled: true,
-                          myLocationButtonEnabled: true,
+                          myLocationButtonEnabled: false, // we show our own recenter button
                           mapToolbarEnabled: false,
                         );
                       }),
-                      
+
                       // ── Location Card (Overlay on Map) ──
                       Positioned(
                         top: 0,
@@ -163,7 +170,82 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                         child: _locationCard(),
                       ),
 
-                      // ── Support Floating Action Button (From Old UI logic) ──
+                      // ── Loader / Recenter button (bottom-right, above support FAB) ──
+                      Positioned(
+                        bottom: 40,
+                        right: 16,
+                        child: Obx(() {
+                          final isLocating = _controller.currentPosition.value == null;
+                          return AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: isLocating
+                                // Spinner while location is being fetched
+                                ? Container(
+                                    key: const ValueKey('loader'),
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.15),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        )
+                                      ],
+                                    ),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(10.0),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                                      ),
+                                    ),
+                                  )
+                                // Recenter button after location is ready
+                                : GestureDetector(
+                                    key: const ValueKey('recenter'),
+                                    onTap: () {
+                                      // Directly animate to known position — no GPS re-fetch needed
+                                      final pos = _controller.currentPosition.value;
+                                      if (pos != null) {
+                                        _controller.mapController?.animateCamera(
+                                          CameraUpdate.newCameraPosition(
+                                            CameraPosition(
+                                              target: LatLng(pos.latitude, pos.longitude),
+                                              zoom: 17.0,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.15),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          )
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.my_location,
+                                        color: Colors.blue,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                          );
+                        }),
+                      ),
+
+                      // ── Support Floating Action Button ──
                       Positioned(
                         bottom: 16,
                         right: 16,
@@ -423,12 +505,12 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  if (distance < 60)
-                  _vehicleOption('Bike', 6, Image.asset(AppImages.icBike, height: 38), "1 Seats",comingsoon:true),
+                  if (distance < 40)
+                  _vehicleOption('Bike', 6, Image.asset(AppImages.icBike, height: 38), "1 Seats"),
                   const SizedBox(width: 10,),
                   
-                  if (distance < 60)
-                  _vehicleOption('Auto', 5, Image.asset(AppImages.icAuto, height: 38), "3 Seats",comingsoon:true),
+                  if (distance < 40)
+                  _vehicleOption('Auto', 5, Image.asset(AppImages.icAuto, height: 38), "3 Seats"),
                   const SizedBox(width: 10),
 
                   if (distance < 120)
@@ -436,9 +518,9 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                   if (distance < 120) const SizedBox(width: 10),
                   _vehicleOption(AppStrings.strSedan, 2, Image.asset(AppImages.icSedan, height: 38), "4 Seats"),
                   const SizedBox(width: 10),
-                  _vehicleOption(AppStrings.strSUV, 3, Image.asset(AppImages.imgkia, height: 38), "6 Seats"),
+                  _vehicleOption(AppStrings.strSUV, 3, Image.asset(AppImages.icSuv, height: 38), "6 Seats"),
                   const SizedBox(width: 10),
-                  _vehicleOption(AppStrings.strSUVPrime, 4, Image.asset(AppImages.imginnova, height: 38), "6 Seats"),
+                  _vehicleOption(AppStrings.strSUVPrime, 4, Image.asset(AppImages.imgSuvPrime, height: 38), "6 Seats"),
                 ],
               ),
             );
@@ -517,10 +599,10 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
       bool isSelected = _controller.selectedVehicleTypeIndex.value == index;
       return GestureDetector(
         onTap: () {
-          if(comingsoon == true) {
-            AppCommonWidgets.showAppToast("coming soon...");
-            return;
-          };
+          // if(comingsoon == true) {
+          //   AppCommonWidgets.showAppToast("coming soon...");
+          //   return;
+          // };
 
           _controller.selectVehicleType(index);
           // Old UI behavior logic when selecting vehicle type

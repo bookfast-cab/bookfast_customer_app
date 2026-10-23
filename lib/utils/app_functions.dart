@@ -216,8 +216,16 @@ class AppFunctions {
 
 
   static Future<dynamic> openDialog(Widget child, {bool barrierDismissible = false}) async {
-    var data = await Get.dialog(child, barrierColor: Colors.black.withOpacity(0.3), barrierDismissible: barrierDismissible);
-    return data;
+    try {
+      final context = Get.overlayContext ?? Get.context;
+      if (context != null && Overlay.maybeOf(context) != null) {
+        var data = await Get.dialog(child, barrierColor: Colors.black.withOpacity(0.3), barrierDismissible: barrierDismissible);
+        return data;
+      }
+    } catch (e) {
+      debugPrint("Error opening dialog: $e");
+    }
+    return null;
   }
 
   static double getStatusBarPadding(context, {var extraPadding = 0}) {

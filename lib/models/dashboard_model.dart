@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:bookfast_customer/models/vehicle_type_model.dart';
 import 'package:intl/intl.dart';
 
 DashboardModel dashboardDataModelFromJson(String str) => DashboardModel.fromJson(json.decode(str));
@@ -65,6 +66,7 @@ class DashBoardData {
   AppUpdate? appUpdate;
   ActiveTrip? activeTrip;
   String? helplineNumber;
+  List<VehicleTypeModel>? vehicleTypes;
   List<NearbyDriver>? nearbyDrivers;
   List<PromotionalBannerData>? promotionalBanners;
   DashBoardData({
@@ -72,13 +74,15 @@ class DashBoardData {
     this.activeTrip,
     this.helplineNumber,
     this.nearbyDrivers,
-    this.promotionalBanners
+    this.promotionalBanners,
+    this.vehicleTypes,
   });
 
   factory DashBoardData.fromJson(Map<String, dynamic> json) => DashBoardData(
     appUpdate: json["appUpdate"] == null ? null : AppUpdate.fromJson(json["appUpdate"]),
     activeTrip: json["activeTrip"] == null ? null : ActiveTrip.fromJson(json["activeTrip"]),
     helplineNumber: json["helpline_number"],
+    vehicleTypes: json["vehicleTypes"] == null ? [] : List<VehicleTypeModel>.from(json["vehicleTypes"]!.map((x) => VehicleTypeModel.fromJson(x))),
     nearbyDrivers: json["nearbyDrivers"] == null ? [] : List<NearbyDriver>.from(json["nearbyDrivers"]!.map((x) => NearbyDriver.fromJson(x))),
     promotionalBanners: json["promotionalBanners"] == null ? [] : List<PromotionalBannerData>.from(json["promotionalBanners"]!.map((x) => PromotionalBannerData.fromJson(x))),
   );
@@ -87,6 +91,7 @@ class DashBoardData {
     "appUpdate": appUpdate?.toJson(),
     "activeTrip": activeTrip?.toJson(),
     "helpline_number": helplineNumber,
+    "vehicleTypes": vehicleTypes,
     "nearbyDrivers": nearbyDrivers == null ? [] : List<dynamic>.from(nearbyDrivers!.map((x) => x.toJson())),
     "promotionalBanners": promotionalBanners == null ? [] : List<dynamic>.from(promotionalBanners!.map((x) => x.toJson())),
   };
@@ -405,23 +410,27 @@ class NearbyDriver {
   int? id;
   double? latitude;
   double? longitude;
+  int? cabCategory;
 
   NearbyDriver({
     this.id,
     this.latitude,
     this.longitude,
+    this.cabCategory,
   });
 
   factory NearbyDriver.fromJson(Map<String, dynamic> json) => NearbyDriver(
     id: json["id"],
     latitude: json["latitude"]?.toDouble(),
     longitude: json["longitude"]?.toDouble(),
+    cabCategory: json["cabCategory"],
   );
 
   Map<String, dynamic> toJson() => {
     "id": id,
     "latitude": latitude,
     "longitude": longitude,
+    "cabCategory": cabCategory,
   };
 }
 

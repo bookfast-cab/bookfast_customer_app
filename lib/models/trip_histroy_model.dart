@@ -424,6 +424,8 @@ class TripHistoryListData {
   String? extraTimeCharge;
   dynamic outstationPackageId;
   dynamic pendingAmount;
+  double? customerRating;
+  String? customerFeedback;
 
   TripHistoryListData({
     this.id,
@@ -486,6 +488,8 @@ class TripHistoryListData {
     this.extraTimeCharge,
     this.outstationPackageId,
     this.pendingAmount,
+    this.customerRating,
+    this.customerFeedback,
   });
 
   factory TripHistoryListData.fromJson(Map<String, dynamic> json) => TripHistoryListData(
@@ -549,6 +553,10 @@ class TripHistoryListData {
     extraTimeCharge: json["extra_time_charge"],
     outstationPackageId: json["outstationPackageId"],
     pendingAmount: json["pendingAmount"],
+    customerRating: json["driver_rating"] != null
+        ? double.tryParse(json["driver_rating"].toString())
+        : null,
+    customerFeedback: (json["driver_feedback"] ?? '')?.toString(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -612,6 +620,8 @@ class TripHistoryListData {
     "extra_time_charge": extraTimeCharge,
     "outstationPackageId": outstationPackageId,
     "pendingAmount": pendingAmount,
+    "driver_rating": customerRating,
+    "driver_feedback": customerFeedback,
   };
 }
 

@@ -1,8 +1,8 @@
 class ApiConstants {
 
-  static String apiBaseUrl = "https://service.bookfast.in/";
-  static String imageBaseUrl = "https://service.bookfast.in/customerProfilePic/";
-  static String socketBaseUrl = "https://service.bookfast.in/customerSocket";
+  // static String apiBaseUrl = "https://service.bookfast.in/";
+  // static String imageBaseUrl = "https://service.bookfast.in/customerProfilePic/";
+  // static String socketBaseUrl = "https://service.bookfast.in/customerSocket";
 
   // New Staging Server Api's Url
   // static String apiBaseUrl = "https://service-dev.bookfast.in/";
@@ -11,9 +11,9 @@ class ApiConstants {
 
 
 
-  // static String apiBaseUrl = "http://192.168.29.35:3300/";
-  // static String imageBaseUrl = "http://192.168.29.35:3300/customerProfilePic/";
-  // static String socketBaseUrl = "http://192.168.29.35:3300/customerSocket";
+  static String apiBaseUrl = "http://192.168.29.36:3300/";
+  static String imageBaseUrl = "http://192.168.29.36:3300/customerProfilePic/";
+  static String socketBaseUrl = "http://192.168.29.36:3300/customerSocket";
 
 
 
@@ -46,6 +46,9 @@ class ApiConstants {
   static String apiCustomerUploadProfilePicture = "${apiBaseUrl}api/customers/uploadProfilePicture";
   static String apiCustomerGetCouponsList = "${apiBaseUrl}api/customers/getCouponsList";
   static String apiCallToDriver = "${apiBaseUrl}api/customers/callToDriver";
+  static String apiCustomerRateTrip = "${apiBaseUrl}api/customers/rateTrip";
   static String apiLogBannerView ="${apiBaseUrl}api/customers/log-banner-view";
-
+  static String apiCustomerStartSos = "${apiBaseUrl}api/customers/startSos";
+  static String apiCustomerCancelSos = "${apiBaseUrl}api/customers/cancelSos";
+  static String apiCustomerUpdateSosLocation = "${apiBaseUrl}api/customers/updateSosLocation";
 }

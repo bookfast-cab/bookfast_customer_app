@@ -90,7 +90,7 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.phone_in_talk, color: Colors.white),
+            icon: const Icon(Icons.support_agent, color: Colors.white,size: 30,),
             onPressed: () async {
               String? helpline = await SessionManager.getHelplineNumber();
               final numberToCall = helpline?.isNotEmpty == true ? helpline : "8817430000";
@@ -99,7 +99,7 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
                 await launchUrl(callUri);
               }
             },
-          )
+          ),
         ],
       ),
       body: Obx(() {
@@ -130,6 +130,68 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
               ),
             ),
 
+            Positioned(
+              top: tripDetail.driver != null ? 110 : 50,
+              right: 16,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.fastOutSlowIn,
+                height: 52,
+                width: _controller.isSosActive.value
+                    ? MediaQuery.of(context).size.width - 32 // Expands to full screen width (minus padding)
+                    : 52, // Collapsed circle size
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(_controller.isSosActive.value ? 16 : 26),
+                  gradient: _controller.isSosActive.value
+                      ? LinearGradient(
+                          colors: [Colors.red.shade800, Colors.red.shade600],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        )
+                      : null,
+                  color: _controller.isSosActive.value ? null : Colors.red.shade700,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.red.withOpacity(0.4),
+                      blurRadius: _controller.isSosActive.value ? 16 : 6,
+                      spreadRadius: _controller.isSosActive.value ? 2 : 0,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                  border: _controller.isSosActive.value
+                      ? Border.all(color: Colors.white.withOpacity(0.3), width: 1.5)
+                      : null,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(_controller.isSosActive.value ? 16 : 26),
+                    onTap: () {
+                      if (!_controller.isSosActive.value) {
+                        _controller.startSos(tripId: widget.tripId);
+                      }
+                    },
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: _controller.isSosLoading.value
+                          ? const Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            )
+                          : _controller.isSosActive.value
+                              ? _buildExpandedSosContent()
+                              : _buildCollapsedSosContent(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             // ── Blue Header Extension (Makes AppBar look taller) ──
             Positioned(
               top: 0,
@@ -165,7 +227,98 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
     );
   }
 
-  // --- UI Components ---
+
+  Widget _buildExpandedSosContent() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const NeverScrollableScrollPhysics(),
+      child: SizedBox(
+        width: MediaQuery.of(context).size.width - 32, // Matches target width to prevent overflow during animation
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.warning_amber_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "EMERGENCY SOS ACTIVE",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _controller.cancelSos(tripId: widget.tripId),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(Icons.close_rounded, color: Colors.red.shade800, size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          "Cancel",
+                          style: TextStyle(
+                            color: Colors.red.shade800,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Shows inside the button when SOS is inactive (Collapsed Circle State)
+  Widget _buildCollapsedSosContent() {
+    return const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.shield_outlined,
+          color: Colors.white,
+          size: 20,
+        ),
+        Text(
+          "SOS",
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 9,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildTopDriverCard(dynamic tripDetail) {
     return Container(

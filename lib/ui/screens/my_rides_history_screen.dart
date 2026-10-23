@@ -15,6 +15,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../handlers/session_handler/session_manager.dart';
@@ -146,9 +147,11 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
   }
 
   // Modern Ride Card UI
-  Widget _buildModernRideCard(ride) {
+  Widget _buildModernRideCard(TripHistoryListData ride) {
     bool showActionButtons = [0, 1, 6, 7, 8, 9].contains(ride.status);
     bool showTrackButton = (ride.status == 1 || ride.status == 3);
+    bool hasRated = (ride.customerRating != null && (ride.customerRating ?? 0) > 0);
+    bool canRate = (ride.status == 4 && !hasRated);
 
     return Container(
       decoration: BoxDecoration(
@@ -298,12 +301,22 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
             ),
           ),
           
+          // ── Rating Section (If already rated, show stars & feedback) ──
+          if (hasRated)
+            _buildRatedSection(ride),
+
           // Action Buttons
-          if (showActionButtons || showTrackButton)
+          if (showActionButtons || showTrackButton || canRate)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
+                  if (canRate)
+                    Expanded(
+                      child: _actionButton("⭐ Rate Ride", () {
+                        showRatingDialog(ride);
+                      }),
+                    ),
                   if (showActionButtons)
                     Expanded(
                       child: _actionButton("Cancel Ride", () {
@@ -333,7 +346,7 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
               ),
             ),
           
-          if (!showActionButtons && !showTrackButton)
+          if (!showActionButtons && !showTrackButton && !canRate && !hasRated)
             const SizedBox(height: 8),
         ],
       ),
@@ -570,6 +583,291 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  // ── Rated Badge/Section for Read-only Star Display ──
+  Widget _buildRatedSection(TripHistoryListData ride) {
+    double rating = (ride.customerRating ?? 0).toDouble();
+    String? feedback = ride.customerFeedback;
+
+    return Container(
+      margin: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF9E6),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFE082), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: const [
+                  Icon(Icons.star_rounded, color: Colors.amber, size: 20),
+                  SizedBox(width: 6),
+                  Text(
+                    "Your Rating",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  RatingBarIndicator(
+                    rating: rating,
+                    itemBuilder: (context, index) => const Icon(
+                      Icons.star_rounded,
+                      color: Colors.amber,
+                    ),
+                    itemCount: 5,
+                    itemSize: 18.0,
+                    direction: Axis.horizontal,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    rating.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (feedback != null && feedback.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFFECB3)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.format_quote_rounded, size: 16, color: Colors.amber.shade700),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      feedback,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade800,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ── Modern Rating & Feedback Dialog ──
+  void showRatingDialog(TripHistoryListData ride) {
+    double selectedRating = 5.0;
+    final TextEditingController feedbackController = TextEditingController();
+    bool isSubmitting = false;
+
+    String getSentimentText(double rating) {
+      if (rating >= 5.0) return "Excellent! 🌟";
+      if (rating >= 4.0) return "Very Good! 😊";
+      if (rating >= 3.0) return "Good 🙂";
+      if (rating >= 2.0) return "Average 😐";
+      return "Poor 😞";
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SizedBox(width: 24),
+                        const Text(
+                          "Rate Your Ride",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => Navigator.pop(dialogContext),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.close, size: 18, color: Colors.grey.shade600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      "Ride #${ride.id ?? ''} • How was your experience?",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    RatingBar.builder(
+                      initialRating: selectedRating,
+                      minRating: 1,
+                      direction: Axis.horizontal,
+                      allowHalfRating: false,
+                      itemCount: 5,
+                      itemSize: 38,
+                      itemPadding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      itemBuilder: (context, _) => const Icon(
+                        Icons.star_rounded,
+                        color: Colors.amber,
+                      ),
+                      onRatingUpdate: (rating) {
+                        setDialogState(() {
+                          selectedRating = rating;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: Text(
+                        getSentimentText(selectedRating),
+                        key: ValueKey(selectedRating),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.bfprimarythemeColor2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        "Your Feedback (Optional)",
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.bfbackgroundColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: TextField(
+                        controller: feedbackController,
+                        maxLines: 3,
+                        style: const TextStyle(fontSize: 13, color: Colors.black87),
+                        decoration: const InputDecoration(
+                          hintText: "Share your experience or comments...",
+                          hintStyle: TextStyle(fontSize: 13, color: Colors.grey),
+                          contentPadding: EdgeInsets.all(12),
+                          border: InputBorder.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.bfprimarythemeColor2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: isSubmitting
+                            ? null
+                            : () async {
+                                if (ride.id == null) return;
+                                setDialogState(() {
+                                  isSubmitting = true;
+                                });
+                                final success = await _controller.hitRateTripApi(
+                                  tripId: ride.id!,
+                                  rating: selectedRating,
+                                  feedback: feedbackController.text.trim(),
+                                );
+                                if (success) {
+                                  ride.customerRating = selectedRating;
+                                  ride.customerFeedback = feedbackController.text.trim();
+                                  _controller.myRides.refresh();
+                                  if (dialogContext.mounted) {
+                                    Navigator.pop(dialogContext);
+                                  }
+                                } else {
+                                  setDialogState(() {
+                                    isSubmitting = false;
+                                  });
+                                }
+                              },
+                        child: isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                ),
+                              )
+                            : const Text(
+                                "Submit Rating",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

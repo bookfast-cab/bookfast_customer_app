@@ -1,5 +1,3 @@
-import 'dart:ffi';
-
 import 'package:bookfast_customer/controllers/referral_conde_screen_controller.dart';
 import 'package:bookfast_customer/ui/screens/home_map_view_screen.dart';
 import 'package:bookfast_customer/ui/widgets/app_base_screen.dart';
@@ -7,7 +5,6 @@ import 'package:bookfast_customer/ui/widgets/app_container_widget.dart';
 import 'package:bookfast_customer/ui/widgets/app_text_widget.dart';
 import 'package:bookfast_customer/ui/widgets/common_app_bar.dart';
 import 'package:bookfast_customer/utils/app_colors.dart';
-import 'package:bookfast_customer/utils/app_images.dart';
 import 'package:bookfast_customer/utils/app_strings.dart';
 import 'package:bookfast_customer/utils/app_text_styles.dart';
 import 'package:flutter/material.dart';

@@ -107,7 +107,7 @@ class ApiHandler {
           if (error.response!.statusCode == 401 || error.response!.statusCode == 403) {
             showSessionExpiredDialog();
             return {"success": 0, "message": "Something went wrong"};
-          } else if (error.response!.statusCode == 400 || error.response!.statusCode == 404 || error.response!.statusCode == 500) {
+          } else if (error.response!.statusCode == 400 || error.response!.statusCode == 404 || error.response!.statusCode == 409 || error.response!.statusCode == 500) {
             if (error.response!.data != null) {
               return error.response!.data;
             }

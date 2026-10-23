@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:bookfast_customer/models/vehicle_type_model.dart';
 import 'package:location/location.dart' as loc;
 import 'dart:io';
 import 'dart:math';
@@ -32,6 +33,53 @@ import '../utils/app_constants.dart';
 import '../utils/app_images.dart';
 import '../utils/app_strings.dart';
 
+final Map<int, Map<String, dynamic>> vehicleConfigMap = {
+  1: {
+    "name": AppStrings.strHatchback,
+    "image": AppImages.icHatchback,
+    "seats": "4 Seats",
+    "comingSoon": false,
+    "maxDistance": 120, 
+  },
+  2: {
+    "name": AppStrings.strSedan,
+    "image": AppImages.icSedan,
+    "seats": "4 Seats",
+    "comingSoon": false,
+    "maxDistance": 0,
+  },
+  3: {
+    "name": AppStrings.strSUV,
+    "image": AppImages.icSuv,
+    "seats": "6 Seats",
+    "comingSoon": false,
+    "maxDistance": 0,
+  },
+  4: {
+    "name": AppStrings.strSUVPrime,
+    "image": AppImages.imgSuvPrime,
+    "seats": "6 Seats",
+    "comingSoon": false,
+    "maxDistance": 0,
+  },
+  5: {
+    "name": 'Auto',
+    "image": AppImages.icAuto,
+    "seats": "3 Seats",
+    "comingSoon": true,
+    "maxDistance": 40, // distance < 40
+  },
+  6: {
+    "name": 'Bike',
+    "image": AppImages.icBike,
+    "seats": "1 Seats",
+    "comingSoon": true,
+    "maxDistance": 0,
+  },
+};
+
+
+
 class BookingRideScreenController extends GetxController {
   final SearchDropLocationController _controller =
       Get.put(SearchDropLocationController());
@@ -49,6 +97,8 @@ class BookingRideScreenController extends GetxController {
   var isTripDateSelected = false.obs;
   var isBottomSheetOpen = false.obs;
   var paymentMethod = 0.obs;
+  var vehicleList = [].obs;
+
 
   GoogleMapController? mapController;
   Rx<Position?> currentPosition = Rx<Position?>(null);
@@ -147,19 +197,27 @@ class BookingRideScreenController extends GetxController {
   void onMapCreated(GoogleMapController controller) {
     mapController = controller;
     isMapReady = true;
+
     if (currentPosition.value != null) {
-      Future.delayed(const Duration(milliseconds: 300), () {
-        mapController?.animateCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: LatLng(
-                  currentPosition.value!.latitude, currentPosition.value!.longitude),
-              zoom: 14.0,
-            ),
-          ),
-        );
+      Future.delayed(const Duration(milliseconds: 500), () {
+        _animateTo(currentPosition.value!, zoom: 17.0);
       });
     }
+
+    ever<Position?>(currentPosition, (pos) {
+      if (pos != null) _animateTo(pos, zoom: 17.0);
+    });
+  }
+
+  void _animateTo(Position pos, {double zoom = 16.0}) {
+    mapController?.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: LatLng(pos.latitude, pos.longitude),
+          zoom: zoom,
+        ),
+      ),
+    );
   }
 
   late BitmapDescriptor customerIcon;
@@ -176,7 +234,6 @@ class BookingRideScreenController extends GetxController {
   /// fetch current location ///////////////
   Future<void> getCurrentLocation(
       {bool zoomToCurrentLocation = false, Function()? callback}) async {
-    print("getCurrentLocation started...");
 
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
@@ -192,49 +249,49 @@ class BookingRideScreenController extends GetxController {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
-        print("Location permission denied.");
-        return Future.error('Location permissions are denied.');
+        debugPrint('Permission Denied: Location permission is required.');
+        return;
       }
     }
 
     if (permission == LocationPermission.deniedForever) {
-      print("Location permission permanently denied.");
-      return Future.error('Location permissions are permanently denied.');
+      debugPrint('Permission Denied: Location permissions are permanently denied.');
+      return;
     }
 
-    await Future.delayed(const Duration(milliseconds: 500));
-
+    // medium = network/WiFi triangulation (~1-3 sec, ~10-50m accuracy)
+    // HIGH = GPS satellite lock (10-30 sec cold start) — overkill for map centering
     Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high);
-    print("Current Position: ${position.latitude}, ${position.longitude}");
+      desiredAccuracy: LocationAccuracy.medium,
+    );
 
     currentPosition.value = position;
 
-    List<Placemark> placemarks =
-        await placemarkFromCoordinates(position.latitude, position.longitude);
-    Placemark place = placemarks[0];
-    currentAddress.value =
-        "${place.street}, ${place.name}, ${place.administrativeArea}, ${place.postalCode}";
+    try {
+      List<Placemark> placemarks =
+          await placemarkFromCoordinates(position.latitude, position.longitude);
+      Placemark place = placemarks[0];
+      currentAddress.value =
+          "${place.street}, ${place.name}, ${place.administrativeArea}, ${place.postalCode}";
+    } catch (_) {}
 
-    print("Current Address: ${currentAddress.value}");
+    // Wait for mapController if map hasn't created yet (race: GPS faster than map init)
+    if (mapController == null) {
+      int waited = 0;
+      while (mapController == null && waited < 3000) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        waited += 100;
+      }
+    }
 
-    double zoomLevel = zoomToCurrentLocation ? 18.0 : 14.0;
-    mapController?.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: LatLng(position.latitude, position.longitude),
-          zoom: zoomLevel,
-        ),
-      ),
-    );
+    double zoomLevel = zoomToCurrentLocation ? 18.0 : 17.0;
+    _animateTo(position, zoom: zoomLevel);
 
     if (callback != null) {
       callback();
     }
-    // Future.delayed(const Duration(milliseconds: 500), () {
-    //   currentPosition.refresh();
-    // });
   }
+
 
   void updateMarkerPosition(double lat, double lng) async {
     //  BitmapDescriptor customIcon = await getCustomMarker();
@@ -510,7 +567,6 @@ class BookingRideScreenController extends GetxController {
     /*required bool isSchedule,*/
   }) async {
     if (!await AppFunctions.hasNetwork()) {
-      AppCommonWidgets.showAppToast("No Internet Connection");
       return;
     }
     final fareData = bookingRideModel.value.data;
@@ -591,6 +647,7 @@ class BookingRideScreenController extends GetxController {
       endPoint: ApiConstants.apiCustomerConfirmBooking,
       addAuthorization: true,
     );
+    
     bookingRideModel.value = BookingRideModel.fromJson(response);
     if (bookingRideModel.value.success == 1) {
       if (bookingRideModel.value.data != null) {
@@ -678,6 +735,16 @@ class BookingRideScreenController extends GetxController {
         if (helpline != null && helpline.isNotEmpty) {
           await SessionManager.setHelplineNumber(helpline);
         }
+
+        /// Update vehicle list
+
+          // model.data!.vehicleTypes?.forEach((v) {
+          //   vehicleList.add({
+          //     ...?vehicleConfigMap[v.id],
+          //     "id": v.id,
+          //     "comingSoon": (v.status == 1)?false:true
+          //   });
+          // });
 
         /// App update check
         if (model.data?.appUpdate != null) {
@@ -891,16 +958,22 @@ class BookingRideScreenController extends GetxController {
     return null;
   }
 
-  void _updateNearbyDriversOnMap(List<NearbyDriver> drivers) {
+  void _updateNearbyDriversOnMap(List<NearbyDriver> drivers) async{
     if (!isMapReady || !isDriverIconLoaded) {
       print("❌ Map or Icon not ready");
       return;
     }
-
     driverMarkers.clear();
 
     for (var driver in drivers) {
+
       if (driver.latitude == null || driver.longitude == null) continue;
+
+      var mapicon = (driver.cabCategory == 6) ? AppImages.icMapBike :(driver.cabCategory == 5) ? AppImages.icMapAuto : AppImages.icMapCar;
+      var mapicsize = (driver.cabCategory == 6) ? 60 :(driver.cabCategory == 5) ? 80 : 50;
+      
+      final Uint8List markerIcon = await _getBytesFromAsset(mapicon, mapicsize); 
+      var driverIcon = BitmapDescriptor.fromBytes(markerIcon);
 
       driverMarkers.add(
         Marker(

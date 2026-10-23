@@ -180,4 +180,37 @@ class MyRidesHistoryScreenController extends GetxController {
       }
     }
   }
+
+  Future<bool> hitRateTripApi({
+    required int tripId,
+    required double rating,
+    String? feedback,
+  }) async {
+    if (!await AppFunctions.hasNetwork()) {
+      AppCommonWidgets.showAppToast(AppStrings.strNoInternet);
+      return false;
+    }
+    Map<String, dynamic> map = {
+      "tripId": tripId,
+      "rating": rating,
+      "driver_rating": rating,
+      "customer_rating": rating,
+      "feedback": feedback ?? '',
+      "driver_feedback": feedback ?? '',
+      "customer_feedback": feedback ?? '',
+    };
+    var response = await ApiHandler().post(
+      endPoint: ApiConstants.apiCustomerRateTrip,
+      data: map,
+      showLoader: true,
+      addAuthorization: true,
+    );
+    if (response != null && (response["success"] == 1 || response["success"] == true)) {
+      AppCommonWidgets.showAppToast(response["message"] ?? "Rating submitted successfully");
+      return true;
+    } else {
+      AppCommonWidgets.showAppToast(response?["message"] ?? "Failed to submit rating");
+      return false;
+    }
+  }
 }
