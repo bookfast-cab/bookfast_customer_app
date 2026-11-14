@@ -6,6 +6,7 @@ import 'package:bookfast_customer/controllers/search_drop_location_screen_contro
 import 'package:bookfast_customer/ui/dialogs/cancel_ride_dialog.dart';
 import 'package:bookfast_customer/ui/screens/app_drawer.dart';
 import 'package:bookfast_customer/ui/screens/banner_manager.dart';
+import 'package:bookfast_customer/ui/screens/my_rides_history_screen.dart';
 import 'package:bookfast_customer/ui/screens/search_drop_location_screen.dart';
 import 'package:bookfast_customer/ui/widgets/app_common_widgets.dart';
 import 'package:bookfast_customer/utils/app_functions.dart';
@@ -44,16 +45,18 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
-      // Run marker loading in parallel — no need to block location fetch on it
+      _controller.hitSaveDeviceDetailsApi();
+
       _controller.loadDrCustomMarkers();
 
-      // Main location fetch for map camera
       _controller.getCurrentLocation(callback: () {
         if (_searchDropLocationController.pickAddressController.value.text.isEmpty) {
           _searchDropLocationController.getCurrentLocation(null);
         }
         _controller.hitCustomerGetDashBoardApi(callBack: () {});
       });
+
+      _myRidesHistoryScreenController.hitFetchScheduledRidesCount();
 
       final bannerController = Get.put(BannerManagerController());
       bannerController.initSocket();
@@ -162,12 +165,18 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                         );
                       }),
 
-                      // ── Location Card (Overlay on Map) ──
+                      // ── Location Card & Scheduled Rides Button (Overlay on Map) ──
                       Positioned(
                         top: 0,
                         left: 0,
                         right: 0,
-                        child: _locationCard(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _locationCard(),
+                            _scheduledRidesButton(),
+                          ],
+                        ),
                       ),
 
                       // ── Loader / Recenter button (bottom-right, above support FAB) ──
@@ -456,6 +465,181 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.my_location, color: Colors.black54, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Upcoming rides floating button on the map with Pending, Accepted & Scheduled counters
+  Widget _scheduledRidesButton() {
+    return Obx(() {
+      final pCount = _myRidesHistoryScreenController.pendingRidesCount.value;
+      final aCount = _myRidesHistoryScreenController.acceptedRidesCount.value;
+      final sCount = _myRidesHistoryScreenController.scheduledRidesCount.value;
+      final total = _myRidesHistoryScreenController.upcomingRidesCount.value;
+      final bool hasRides = total > 0;
+
+      final Color themeColor = hasRides ? AppColors.bfprimarythemeColor2 : Colors.grey.shade400;
+      final Color iconBgColor = hasRides ? AppColors.bfCardLightBlue : Colors.grey.shade100;
+
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              Get.to(() => const MyRidesHistoryScreen())?.then((_) {
+                _myRidesHistoryScreenController.hitFetchScheduledRidesCount();
+              });
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+                border: Border.all(
+                  color: hasRides
+                      ? themeColor.withOpacity(0.4)
+                      : Colors.grey.shade200,
+                  width: 1.2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: iconBgColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.departure_board_rounded,
+                      size: 20,
+                      color: hasRides ? themeColor : Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          "Upcoming Rides",
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildRideCounterChip(
+                                label: "Pending",
+                                count: pCount,
+                                color: Colors.orange.shade800,
+                                bgColor: Colors.orange.shade50,
+                              ),
+                              const SizedBox(width: 6),
+                              _buildRideCounterChip(
+                                label: "Accepted",
+                                count: aCount,
+                                color: AppColors.bfprimarythemeColor2,
+                                bgColor: AppColors.bfCardLightBlue,
+                              ),
+                              const SizedBox(width: 6),
+                              _buildRideCounterChip(
+                                label: "Scheduled",
+                                count: sCount,
+                                color: Colors.indigo.shade800,
+                                bgColor: Colors.indigo.shade50,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: hasRides ? themeColor : Colors.grey.shade200,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      "$total",
+                      style: TextStyle(
+                        color: hasRides ? Colors.white : Colors.black87,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: Colors.black45,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildRideCounterChip({
+    required String label,
+    required int count,
+    required Color color,
+    required Color bgColor,
+  }) {
+    final bool isActive = count > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: isActive ? bgColor : Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: isActive ? color.withOpacity(0.3) : Colors.grey.shade300,
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            "$label: ",
+            style: TextStyle(
+              fontSize: 10,
+              color: isActive ? color : Colors.grey.shade600,
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+          Text(
+            "$count",
+            style: TextStyle(
+              fontSize: 10,
+              color: isActive ? color : Colors.grey.shade700,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
@@ -989,6 +1173,10 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                                     }
                                     _controller.hitConfirmBookingApi(callBack: (tripId) {
                                       _controller.isDateTimeSelected.value = false;
+                                      if (Navigator.of(context).canPop()) {
+                                        Navigator.of(context).pop();
+                                      }
+                                      _resetHomeAfterBooking();
                                       showSuccessBookingDialog();
                                     });
                                   });
@@ -1007,44 +1195,19 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                                 if ((rideData?.tripType ?? 1) == 1 || ((rideData?.tripType ?? 1) == 3 && _controller.isDateTimeSelected.value)) {
                                   _controller.isDateTimeSelected.value = false;
                                   _controller.hitConfirmBookingApi(callBack: (String tripId) {
-                                    if (_controller.bookingRideModel.value.data != null) {
-                                      if ((_controller.bookingRideModel.value.data!.isScheduled ?? 0) == 1) {
-                                        Navigator.pushAndRemoveUntil(
-                                            Get.overlayContext!,
-                                            MaterialPageRoute(builder: (context) => CurrentRideDetailScreen(tripId: tripId)),
-                                            (route) => false);
-                                        return;
-                                      }
+                                    if (Navigator.of(context).canPop()) {
+                                      Navigator.of(context).pop();
                                     }
-                                    Get.dialog(
-                                      CommonSearchingDialog(
-                                        title: 'Please wait...',
-                                        description: 'We are searching the nearest driver for you.',
-                                        barrierDismissible: false,
-                                        onCancel: () {
-                                          if (tripId.isNotEmpty) {
-                                            Get.dialog(CancelRideDialog(
-                                              tripId: tripId,
-                                              onCancelClick: (_) {
-                                                Get.offAll(const HomeMapViewScreen());
-                                              },
-                                            ));
-                                          }
-                                        },
-                                        onRideAccepted: () {
-                                          Navigator.pushAndRemoveUntil(
-                                            Get.overlayContext!,
-                                            MaterialPageRoute(builder: (context) => CurrentRideDetailScreen(tripId: tripId)),
-                                            (route) => false,
-                                          );
-                                        },
-                                      ),
-                                      barrierDismissible: false,
-                                    );
+                                    _resetHomeAfterBooking();
+                                    showSuccessBookingDialog();
                                   });
                                 } else if ((rideData?.tripType ?? 1) == 3) {
                                   _controller.hitConfirmBookingApi(callBack: (String id) {
                                     _controller.isDateTimeSelected.value = false;
+                                    if (Navigator.of(context).canPop()) {
+                                      Navigator.of(context).pop();
+                                    }
+                                    _resetHomeAfterBooking();
                                     showSuccessBookingDialog();
                                   });
                                 }
@@ -1268,22 +1431,25 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
     }
   }
 
+  void _resetHomeAfterBooking() {
+    _searchDropLocationController.dropAddressController.value.clear();
+    _searchDropLocationController.dropLat.value = 0.0;
+    _searchDropLocationController.dropLng.value = 0.0;
+    _controller.polyline.value = null;
+    _controller.selectedMarker.value = null;
+    _controller.isDateTimeSelected.value = false;
+    _controller.isTripDateSelected.value = false;
+    _myRidesHistoryScreenController.hitFetchScheduledRidesCount();
+  }
+
   void showSuccessBookingDialog() {
     Get.dialog(
         BookingSuccessfullDialog(
+          buttonTitle: "OK",
           homeCallback: () {
-            _controller.hitCustomerGetDashBoardApi(callBack: () {
-              final activeTrip = _controller.dashboardData.value.activeTrip;
-              if (activeTrip != null) {
-                final tripId = activeTrip.id?.toString();
-                Navigator.pushAndRemoveUntil(
-                    Get.overlayContext!,
-                    MaterialPageRoute(builder: (BuildContext context) => CurrentRideDetailScreen(tripId: tripId!)),
-                    (route) => false);
-              } else {
-                AppCommonWidgets.showAppToast("Your ride is scheduled. Please wait");
-              }
-            });
+            Get.back();
+            _resetHomeAfterBooking();
+            AppCommonWidgets.showAppToast("Your ride is scheduled. Please wait");
           },
           trackOrderCallback: () {},
         ),

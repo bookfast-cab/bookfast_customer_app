@@ -505,7 +505,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.0.10;
+				MARKETING_VERSION = 7.0.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bookfast.taxi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -716,7 +716,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.0.10;
+				MARKETING_VERSION = 7.0.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bookfast.taxi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -748,7 +748,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 7.0.10;
+				MARKETING_VERSION = 7.0.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bookfast.taxi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

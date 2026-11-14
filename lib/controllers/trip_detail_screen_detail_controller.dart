@@ -21,6 +21,7 @@ import '../services/networking/api_constants.dart';
 import '../services/networking/api_handler.dart';
 import '../ui/screens/home_map_view_screen.dart';
 import '../ui/screens/current_ride_detail.dart';
+import '../ui/screens/trip_completed_screen.dart';
 import '../ui/widgets/app_common_widgets.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_functions.dart';
@@ -63,6 +64,25 @@ class TripDetailController extends GetxController {
   var isSosLoading = false.obs;
   Timer? _sosHapticTimer;
   Timer? _sosLocationTimer;
+  Timer? _pollTimer;
+
+  void startTripStatusPolling(String tripId) {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 6), (timer) {
+      hitTripDetailApi(
+        tripId: tripId,
+        callBack: () {},
+      );
+    });
+  }
+
+  void stopTripStatusPolling() {
+    if (_pollTimer != null && _pollTimer!.isActive) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+      debugPrint("Polling Stopped!"); // चेक करने के लिए कि यह रन हो रहा है या नहीं
+    }
+  }
 
 
   void onMapCreated(GoogleMapController controller) {
@@ -195,9 +215,7 @@ class TripDetailController extends GetxController {
       /// listen for driver ride cancelled
       _appSocketHandler.socket.on('tripCancelled', (data) async {
         print("Ride cancelled data: ${jsonEncode(data)}");
-        stopSosVibration();
-        _stopSosLocationUpdates();
-        isSosActive.value = false;
+        onDisposeCall();
         if (!isRingtonePlaying) {
           await _playRingtone();
           _startRingtoneTimer();
@@ -221,25 +239,31 @@ class TripDetailController extends GetxController {
       /// listen for driver ride completed
       _appSocketHandler.socket.on('rideCompleted', (data) {
         print("Ride Completed data: ${jsonEncode(data)}");
-        stopSosVibration();
-        _stopSosLocationUpdates();
-        isSosActive.value = false;
-        Navigator.pushAndRemoveUntil(
-          Get.overlayContext!,
-          MaterialPageRoute(
-            builder: (context) => HomeMapViewScreen(),
-          ),
-              (route) => false,
-        );
+        onDisposeCall();
+
+        if (data != null && data['updatedTotal'] != null) {
+          tripDetail.value.total = data['updatedTotal'];
+        }
+
+        if (Get.overlayContext != null) {
+          Navigator.pushAndRemoveUntil(
+            Get.overlayContext!,
+            MaterialPageRoute(
+              builder: (context) => TripCompletedScreen(
+                tripDetail: tripDetail.value,
+                tripId: tripDetail.value.id?.toString() ?? tripId ?? '',
+              ),
+            ),
+            (route) => false,
+          );
+        }
       });
 
 
       /// listen for driver ride completed
       _appSocketHandler.socket.on('noDriver', (data) {
         print("Ride Completed data: ${jsonEncode(data)}");
-        stopSosVibration();
-        _stopSosLocationUpdates();
-        isSosActive.value = false;
+        onDisposeCall();
         Navigator.pushAndRemoveUntil(
           Get.overlayContext!,
           MaterialPageRoute(
@@ -295,6 +319,7 @@ class TripDetailController extends GetxController {
   }
 
   onDisposeCall() {
+    stopTripStatusPolling();
     stopSosVibration();
     _stopSosLocationUpdates();
     isSosActive.value = false;
@@ -383,6 +408,7 @@ class TripDetailController extends GetxController {
 
   @override
   void onClose() {
+    onDisposeCall();
     countdownTimer?.cancel();
     stopSosVibration();
     _stopSosLocationUpdates();
@@ -456,6 +482,46 @@ class TripDetailController extends GetxController {
     if ((model.success ?? 0) == 1) {
       if (model.data != null) {
         tripDetail.value = model.data!;
+
+        // Check if trip is completed (4), cancelled (5), or invalid (0)
+        final currentStatus = tripDetail.value.status;
+        if (currentStatus == 4) {
+          onDisposeCall();
+          if (Get.overlayContext != null) {
+            Navigator.pushAndRemoveUntil(
+              Get.overlayContext!,
+              MaterialPageRoute(
+                builder: (context) => TripCompletedScreen(
+                  tripDetail: tripDetail.value,
+                  tripId: tripDetail.value.id?.toString() ?? tripId,
+                ),
+              ),
+              (route) => false,
+            );
+          }
+          return;
+        } else if (currentStatus == 5) {
+          onDisposeCall();
+          if (Get.overlayContext != null) {
+            Navigator.pushAndRemoveUntil(
+              Get.overlayContext!,
+              MaterialPageRoute(
+                builder: (context) => const HomeMapViewScreen(),
+              ),
+              (route) => false,
+            );
+          }
+          return;
+        }
+
+        if (currentStatus == 8 && !isCountdownActive.value) {
+          _startCountdownTimer();
+        } else if (currentStatus == 3 && isCountdownActive.value) {
+          countdownTimer?.cancel();
+          isCountdownActive.value = false;
+          stopTickSound();
+        }
+
         if (tripDetail.value.status == 1) {
           hasPlayedAcceptSound.value = true;
         }

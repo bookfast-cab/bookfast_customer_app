@@ -696,9 +696,49 @@ class AppFunctions {
       if (serverPart > currentPart) return true;
       if (serverPart < currentPart) return false;
     }
+
     return false;
   }
 
+  static Future<Map<String, dynamic>> getDeviceDetails() async {
+    DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
+    Map<String, dynamic> deviceData = {};
+    String currentVersion = '';
+    try {
+      PackageInfo packageInfo = await PackageInfo.fromPlatform();
+      currentVersion = packageInfo.version;
+    } catch (e) {
+      debugPrint("Error getting package info: $e");
+    }
+
+    try {
+      if (Platform.isAndroid) {
+        AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
+        deviceData = {
+          'device_type': 'Android',
+          'device_brand': androidInfo.brand,
+          'device_model': androidInfo.model,
+          'os_version': androidInfo.version.release,
+          'device_id': androidInfo.id,
+          'app_version': currentVersion,
+        };
+      } else if (Platform.isIOS) {
+        IosDeviceInfo iosInfo = await deviceInfo.iosInfo;
+        deviceData = {
+          'device_type': 'iOS',
+          'device_brand': 'Apple',
+          'device_model': iosInfo.utsname.machine,
+          'os_version': iosInfo.systemVersion,
+          'device_id': iosInfo.identifierForVendor ?? '',
+          'app_version': currentVersion,
+        };
+      }
+    } catch (e) {
+      debugPrint("Error getting device details: $e");
+    }
+
+    return deviceData;
+  }
 }
 
 class MyConnectivity {

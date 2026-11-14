@@ -20,7 +20,11 @@ class CancelRideController extends GetxController {
       AppCommonWidgets.showAppToast(AppStrings.strNoInternet);
       return;
     }
-    var response = await ApiHandler().get(endPoint: ApiConstants.apiCustomerGetTripCancelReasons, addAuthorization: true);
+    var response = await ApiHandler().get(
+      endPoint: ApiConstants.apiCustomerGetTripCancelReasons,
+      addAuthorization: true,
+      showLoader: false,
+    );
     CancelRideModel model = CancelRideModel.fromJson(response);
     if ((model.success ?? 0) == 1) {
       if (model.data != null) {

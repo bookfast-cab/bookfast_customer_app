@@ -694,6 +694,7 @@ class BookingRideScreenController extends GetxController {
 
       String? token = await SessionManager.getAuthToken();
       final url = ApiConstants.apiCustomerGetDashBoard;
+      final deviceDetails = await AppFunctions.getDeviceDetails();
       print("REQUEST URL: $url");
       print("REQUEST BODY: { latitude: $latitude, longitude: $longitude }");
 
@@ -703,6 +704,7 @@ class BookingRideScreenController extends GetxController {
           method: 'GET',
           headers: {
             "my-deviceos": Platform.isIOS ? "ios" : "android",
+            "device-info": jsonEncode(deviceDetails),
             "Authorization": "Bearer $token",
             "Content-Type": "application/json",
           },
@@ -710,6 +712,7 @@ class BookingRideScreenController extends GetxController {
         data: {
           "latitude": latitude,
           "longitude": longitude,
+          "device_info": deviceDetails,
         },
       );
 
@@ -777,7 +780,17 @@ class BookingRideScreenController extends GetxController {
 
         ///  Active trip check
         final activeTrip = model.data?.activeTrip;
-        if (activeTrip != null && activeTrip.id != null) {
+        final int? tripStatus = activeTrip?.status != null
+            ? int.tryParse(activeTrip!.status.toString())
+            : null;
+        final bool isScheduledTrip = (activeTrip?.isScheduled ?? 0) == 1;
+        final bool isSearchingForDriver = (activeTrip?.driverId == null) || (tripStatus == 0);
+        if (activeTrip != null &&
+            activeTrip.id != null &&
+            tripStatus != 5 &&
+            tripStatus != 4 &&
+            !isScheduledTrip &&
+            !isSearchingForDriver) {
           Navigator.pushAndRemoveUntil(
             Get.overlayContext!,
             MaterialPageRoute(
@@ -986,5 +999,25 @@ class BookingRideScreenController extends GetxController {
     }
 
     driverMarkers.refresh();
+  }
+
+  /// Sends customer device details to backend
+  Future<void> hitSaveDeviceDetailsApi() async {
+    try {
+      String? token = await SessionManager.getAuthToken();
+      if (token == null || token.isEmpty) return;
+
+      final deviceDetails = await AppFunctions.getDeviceDetails();
+      await ApiHandler().post(
+        endPoint: ApiConstants.apiCustomerSaveDeviceDetails,
+        data: deviceDetails,
+        showLoader: false,
+        showErrorMessage: false,
+        addAuthorization: true,
+      );
+      print("Customer device details saved successfully: $deviceDetails");
+    } catch (e) {
+      print("hitSaveDeviceDetailsApi error: $e");
+    }
   }
 }

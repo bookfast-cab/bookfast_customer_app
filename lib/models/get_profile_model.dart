@@ -10,20 +10,24 @@ String profileModelToJson(ProfileModel data) => json.encode(data.toJson());
 
 class ProfileModel {
   bool? success;
+  String? message;
   ProfileData? data;
 
   ProfileModel({
     this.success,
+    this.message,
     this.data,
   });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) => ProfileModel(
     success: json["success"],
+    message: json["message"],
     data: json["data"] == null ? null : ProfileData.fromJson(json["data"]),
   );
 
   Map<String, dynamic> toJson() => {
     "success": success,
+    "message": message,
     "data": data?.toJson(),
   };
 }

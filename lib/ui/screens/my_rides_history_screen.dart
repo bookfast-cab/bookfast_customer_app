@@ -403,6 +403,7 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
       case 3: text = "Started"; bgColor = Colors.blue.shade50; textColor = Colors.blue.shade800; break;
       case 4: text = "Completed"; bgColor = Colors.green.shade50; textColor = Colors.green.shade800; break;
       case 5: text = "Cancelled"; bgColor = Colors.red.shade50; textColor = Colors.red.shade800; break;
+      case 6: text = "Scheduled"; bgColor = Colors.indigo.shade50; textColor = Colors.indigo.shade800; break;
       default: text = ""; bgColor = Colors.grey.shade100; textColor = Colors.grey.shade700;
     }
 

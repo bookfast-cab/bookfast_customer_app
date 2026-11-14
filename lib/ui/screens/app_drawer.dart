@@ -134,11 +134,13 @@ class _AppDrawerState extends State<AppDrawer> {
               // Navigation Links
               _listTile(0, Icons.home_outlined, 'Home', () {
                 _controller.selectItem(0);
-                Get.to(const HomeMapViewScreen());
+                Navigator.pop(context);
+                Get.offAll(() => const HomeMapViewScreen());
               }),
               _listTile(1, Icons.directions_car_outlined, 'My Rides', () {
                 _controller.selectItem(1);
-                Get.to(const MyRidesHistoryScreen());
+                Navigator.pop(context);
+                Get.to(() => const MyRidesHistoryScreen());
               }),
               // _listTile(2, Icons.messenger_outline, 'Admin Chat', () {
               //   _controller.selectItem(2);
@@ -146,7 +148,8 @@ class _AppDrawerState extends State<AppDrawer> {
               // }),
               _listTile(3, Icons.person_outline, 'Profile Setting', () {
                 _controller.selectItem(3);
-                Get.to(const MyProfileScreen());
+                Navigator.pop(context);
+                Get.to(() => const MyProfileScreen());
               }),
               // _listTile(4, Icons.account_balance_wallet_outlined, 'Wallet', () {
               //   _controller.selectItem(4);
@@ -154,7 +157,8 @@ class _AppDrawerState extends State<AppDrawer> {
               // }),
               _listTile(5, Icons.notifications_none, 'Notification', () {
                 _controller.selectItem(5);
-                Get.to(const NotificationScreen());
+                Navigator.pop(context);
+                Get.to(() => const NotificationScreen());
               }),
               // _listTile(6, Icons.bookmark_outline_outlined, 'Rewards', () {
               //   _controller.selectItem(6);
@@ -175,7 +179,8 @@ class _AppDrawerState extends State<AppDrawer> {
               // }),
               _listTile(9, Icons.privacy_tip_outlined, 'Privacy Policies', () {
                 _controller.selectItem(9);
-                Get.to(const PrivacyPolicyScreen());
+                Navigator.pop(context);
+                Get.to(() => const PrivacyPolicyScreen());
               }),
               // _listTile(10, Icons.info_outline, 'About Us', () {
               //   _controller.selectItem(10);

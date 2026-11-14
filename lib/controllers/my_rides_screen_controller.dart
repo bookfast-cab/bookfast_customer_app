@@ -23,6 +23,54 @@ class MyRidesHistoryScreenController extends GetxController {
   var totalRecords = 0;
   var selectedStatus = 0.obs;
   var isListenerAdded = false;
+  var upcomingRidesCount = 0.obs;
+  var pendingRidesCount = 0.obs;
+  var acceptedRidesCount = 0.obs;
+  var scheduledRidesCount = 0.obs;
+
+  Future<void> hitFetchScheduledRidesCount() async {
+    if (!await AppFunctions.hasNetwork()) return;
+    try {
+      String url = "${ApiConstants.apiCustomerTripHistory}?page=1&limit=50&type=";
+      var response = await ApiHandler().get(
+        endPoint: url,
+        showLoader: false,
+        addAuthorization: true,
+      );
+      TripHistoryModel model = TripHistoryModel.fromJson(response);
+      if ((model.success ?? 0) == 1 && model.data != null) {
+        int pending = 0;
+        int accepted = 0;
+        int scheduled = 0;
+        int totalUpcoming = 0;
+
+        for (var ride in model.data!) {
+          final int status = int.tryParse(ride.status?.toString() ?? '-1') ?? -1;
+          final bool isSched = ride.isScheduled == 1 ||
+              ride.isScheduled == '1' ||
+              ride.isScheduled == true;
+
+          // Exclude Completed (4) and Cancelled (5)
+          if (status != 4 && status != 5) {
+            if (status == 0) pending++;
+            if (status == 1) accepted++;
+            if (isSched) scheduled++;
+
+            if (status == 0 || status == 1 || isSched) {
+              totalUpcoming++;
+            }
+          }
+        }
+
+        pendingRidesCount.value = pending;
+        acceptedRidesCount.value = accepted;
+        scheduledRidesCount.value = scheduled;
+        upcomingRidesCount.value = totalUpcoming;
+      }
+    } catch (e) {
+      print("Error fetching upcoming rides count: $e");
+    }
+  }
 
   void addScrollListener() {
     if (!isListenerAdded) {

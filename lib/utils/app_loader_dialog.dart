@@ -68,10 +68,12 @@ class AppLoaderDialog {
   }
 
   static hideLoadingDialog() {
-    print("under hideLoadingDialog --> $isShowingLoader");
+    print("under hideLoadingDialog --> $isShowingLoader, isDialogOpen: ${Get.isDialogOpen}");
     if (isShowingLoader) {
       isShowingLoader = false;
-      Get.back();
+      if (Get.isDialogOpen ?? false) {
+        Get.back();
+      }
     }
   }
 }

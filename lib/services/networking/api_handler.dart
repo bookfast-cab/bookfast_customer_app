@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 import 'package:dio/dio.dart';
@@ -328,6 +329,12 @@ class ApiHandler {
       Map<String, dynamic> headers = {
         "my-deviceos": Platform.isIOS ? "ios" : "android",
       };
+
+      if (endPoint.contains('getDashboard')) {
+        Map<String, dynamic> deviceDetails = await AppFunctions.getDeviceDetails();
+        headers['device-info'] = jsonEncode(deviceDetails);
+      }
+
       if (addAuthorization) {
         String? token = await SessionManager.getAuthToken();
         if ((token ?? "").isNotEmpty) {

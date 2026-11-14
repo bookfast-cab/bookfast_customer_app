@@ -11,9 +11,9 @@ class ApiConstants {
 
 
 
-  static String apiBaseUrl = "http://192.168.29.36:3300/";
-  static String imageBaseUrl = "http://192.168.29.36:3300/customerProfilePic/";
-  static String socketBaseUrl = "http://192.168.29.36:3300/customerSocket";
+  static String apiBaseUrl = "http://192.168.29.170:3300/";
+  static String imageBaseUrl = "http://192.168.29.170:3300/customerProfilePic/";
+  static String socketBaseUrl = "http://192.168.29.170:3300/customerSocket";
 
 
 
@@ -43,6 +43,7 @@ class ApiConstants {
   static String apiCustomerCancelTrip = "${apiBaseUrl}api/customers/cancelTrip";
   static String apiCustomerLogOut = "${apiBaseUrl}api/customers/logout";
   static String apiCustomerGetDashBoard = "${apiBaseUrl}api/customers/getDashboard";
+  static String apiCustomerSaveDeviceDetails = "${apiBaseUrl}api/customers/saveDeviceDetails";
   static String apiCustomerUploadProfilePicture = "${apiBaseUrl}api/customers/uploadProfilePicture";
   static String apiCustomerGetCouponsList = "${apiBaseUrl}api/customers/getCouponsList";
   static String apiCallToDriver = "${apiBaseUrl}api/customers/callToDriver";

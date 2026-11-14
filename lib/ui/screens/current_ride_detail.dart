@@ -15,6 +15,7 @@ import '../../utils/app_functions.dart';
 import 'package:bookfast_customer/ui/screens/app_drawer.dart';
 import 'package:share_plus/share_plus.dart';
 import 'home_map_view_screen.dart';
+import 'trip_completed_screen.dart';
 
 class CurrentRideDetailScreen extends StatefulWidget {
   const CurrentRideDetailScreen({super.key, required this.tripId});
@@ -34,6 +35,7 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
       await _controller.getCurrentLocation();
       _controller.hitTripDetailApi(callBack: () {}, tripId: widget.tripId);
       _controller.initSocket();
+      _controller.startTripStatusPolling(widget.tripId);
     });
   }
 
@@ -45,7 +47,18 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
         tripId: widget.tripId,
         callBack: () {
           final status = _controller.tripDetail.value.status;
-          if (status == 0 || status == 5) {
+          if (status == 4) {
+            Navigator.pushAndRemoveUntil(
+              Get.overlayContext!,
+              MaterialPageRoute(
+                builder: (context) => TripCompletedScreen(
+                  tripDetail: _controller.tripDetail.value,
+                  tripId: widget.tripId,
+                ),
+              ),
+              (route) => false,
+            );
+          } else if (status == 5) {
             Navigator.pushAndRemoveUntil(
               Get.overlayContext!,
               MaterialPageRoute(
@@ -63,6 +76,7 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.onDisposeCall();
+    Get.delete<TripDetailController>();
     super.dispose();
   }
 
@@ -648,6 +662,8 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
       case '7': return 'On the way';
       case '8': return 'Driver has arrived';
       case '3': return 'Ride in progress';
+      case '4': return 'Ride completed';
+      case '5': return 'Ride cancelled';
       default: return 'Processing...';
     }
   }
@@ -662,6 +678,8 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
   }
 
   void showCancelRideDialog(int tripId) {
+    _controller.stopTripStatusPolling(); // आपको Controller में यह function बनाना होगा
+
     Get.dialog(CancelRideDialog(
       tripId: tripId.toString(),
       onCancelClick: (d) {
@@ -669,10 +687,12 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
           _controller.countdownTimer?.cancel();
           _controller.isCountdownActive.value = false;
           _controller.stopTickSound();
-          debugPrint("Countdown stopped because ride has cancelled.");
         }
         Get.offAll(() => const HomeMapViewScreen());
       },
-    ));
+    )).then((value) {
+      // 2. जब यूजर पॉपअप से बाहर क्लिक करे (dismiss करे) तो polling वापस चालू कर दें
+      _controller.startTripStatusPolling(tripId.toString());
+    });
   }
 }
