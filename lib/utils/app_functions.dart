@@ -20,6 +20,8 @@ import '../handlers/session_handler/session_manager.dart';
 import 'dart:io' as io;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:flutter/services.dart';
+import '../ui/widgets/app_common_widgets.dart';
 
 class AppFunctions {
   static String localStorageBasePath = "/storage/emulated/0/Android/media";
@@ -216,8 +218,16 @@ class AppFunctions {
 
 
   static Future<dynamic> openDialog(Widget child, {bool barrierDismissible = false}) async {
-    var data = await Get.dialog(child, barrierColor: Colors.black.withOpacity(0.3), barrierDismissible: barrierDismissible);
-    return data;
+    try {
+      final context = Get.overlayContext ?? Get.context;
+      if (context != null && Overlay.maybeOf(context) != null) {
+        var data = await Get.dialog(child, barrierColor: Colors.black.withOpacity(0.3), barrierDismissible: barrierDismissible);
+        return data;
+      }
+    } catch (e) {
+      debugPrint("Error opening dialog: $e");
+    }
+    return null;
   }
 
   static double getStatusBarPadding(context, {var extraPadding = 0}) {
@@ -506,8 +516,26 @@ class AppFunctions {
     );
   }
 
-  static shareMyApp(String message) {
-    Share.share(message);
+  static shareMyApp(String message, {BuildContext? context, Rect? sharePositionOrigin}) {
+    try {
+      Rect? origin = sharePositionOrigin;
+      if (origin == null && context != null && context.mounted) {
+        final box = context.findRenderObject() as RenderBox?;
+        if (box != null && box.hasSize) {
+          origin = box.localToGlobal(Offset.zero) & box.size;
+        }
+      }
+      if (origin == null) {
+        final mediaQuery = Get.context != null ? MediaQuery.maybeOf(Get.context!) : null;
+        final size = mediaQuery?.size ?? Get.size;
+        origin = Rect.fromLTWH(0, 0, size.width, size.height / 2);
+      }
+      Share.share(message, sharePositionOrigin: origin);
+    } catch (e) {
+      debugPrint("shareMyApp error: $e");
+      Clipboard.setData(ClipboardData(text: message));
+      AppCommonWidgets.showAppToast("Link copied to clipboard!");
+    }
   }
 
   static checkIfImageIsBase64(String imagePath) {
@@ -688,9 +716,49 @@ class AppFunctions {
       if (serverPart > currentPart) return true;
       if (serverPart < currentPart) return false;
     }
+
     return false;
   }
 
+  static Future<Map<String, dynamic>> getDeviceDetails() async {
+    DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
+    Map<String, dynamic> deviceData = {};
+    String currentVersion = '';
+    try {
+      PackageInfo packageInfo = await PackageInfo.fromPlatform();
+      currentVersion = packageInfo.version;
+    } catch (e) {
+      debugPrint("Error getting package info: $e");
+    }
+
+    try {
+      if (Platform.isAndroid) {
+        AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
+        deviceData = {
+          'device_type': 'Android',
+          'device_brand': androidInfo.brand,
+          'device_model': androidInfo.model,
+          'os_version': androidInfo.version.release,
+          'device_id': androidInfo.id,
+          'app_version': currentVersion,
+        };
+      } else if (Platform.isIOS) {
+        IosDeviceInfo iosInfo = await deviceInfo.iosInfo;
+        deviceData = {
+          'device_type': 'iOS',
+          'device_brand': 'Apple',
+          'device_model': iosInfo.utsname.machine,
+          'os_version': iosInfo.systemVersion,
+          'device_id': iosInfo.identifierForVendor ?? '',
+          'app_version': currentVersion,
+        };
+      }
+    } catch (e) {
+      debugPrint("Error getting device details: $e");
+    }
+
+    return deviceData;
+  }
 }
 
 class MyConnectivity {

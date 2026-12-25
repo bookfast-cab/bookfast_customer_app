@@ -25,6 +25,8 @@ class SearchDropLocationController extends GetxController{
   var pickLng = 0.0.obs;
   var dropLat = 0.0.obs;
   var dropLng = 0.0.obs;
+  RxString dropAddressText = ''.obs;  // Reactive drop address text for UI updates
+  RxString pickAddressText = ''.obs;  // Reactive pick address text for UI updates
 
   RxBool isOneWayTrip = true.obs;
 
@@ -58,7 +60,7 @@ class SearchDropLocationController extends GetxController{
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        Get.snackbar('Location Error', 'Please enable location services.');
+        debugPrint('Location Error: Please enable location services.');
         return;
       }
 
@@ -66,13 +68,13 @@ class SearchDropLocationController extends GetxController{
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          Get.snackbar('Permission Denied', 'Location permission is required.');
+          debugPrint('Permission Denied: Location permission is required.');
           return;
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        Get.snackbar('Permission Denied', 'Location permissions are permanently denied.');
+        debugPrint('Permission Denied: Location permissions are permanently denied.');
         return;
       }
       Position position = await Geolocator.getCurrentPosition(
@@ -89,61 +91,83 @@ class SearchDropLocationController extends GetxController{
         Placemark place = placemarks.first;
         String address = "${place.street}, ${place.locality}, ${place.administrativeArea}, ${place.country}";
 
-
         pickAddressController.value.text = address;
+        pickAddressText.value = address;
         pickAddressController.refresh();
 
         pickLat.value = position.latitude;
         pickLng.value = position.longitude;
+        isPickLocationSelected.value = true;
 
-        // Get.find<BookingRideScreenController>().updateMarkerPosition(
-        //   pickLat.value,
-        //   pickLng.value,
-        // );
-        if (prediction != null) {
-          onPickLocationSearchClick(prediction);
+        if (Get.isRegistered<BookingRideScreenController>()) {
+          Get.find<BookingRideScreenController>().updateMarkerPosition(position.latitude, position.longitude);
         }
-       // onPickLocationSearchClick(prediction);
-       // onDropLocationSearchClick(prediction);
       }
     } catch (e) {
-     // Get.snackbar('Error', 'Failed to fetch current location.');
+      debugPrint('getCurrentLocation error: $e');
     }
   }
-
-
-
 
   onPickLocationSearchClick(Prediction prediction) async {
     selectedLocationData.value = prediction;
     if (prediction.description != null) {
       pickAddressController.value.text = prediction.description!;
+      pickAddressText.value = prediction.description!;
+      isPickLocationSelected.value = true;
 
-      List<Location> locations = await locationFromAddress(prediction.description!);
-      if (locations.isNotEmpty) {
+      double? lat = double.tryParse(prediction.lat ?? '');
+      double? lng = double.tryParse(prediction.lng ?? '');
 
-        pickLat.value = locations.first.latitude;
-        pickLng.value = locations.first.longitude;
-        Get.find<BookingRideScreenController>().updateMarkerPosition(pickLat.value, pickLng.value);
-        // Get.find<BookingRideScreenController>().fetchRoute();
-        // Get.find<BookingRideScreenController>().polyline.refresh();
+      if (lat == null || lng == null) {
+        try {
+          List<Location> locations = await locationFromAddress(prediction.description!);
+          if (locations.isNotEmpty) {
+            lat = locations.first.latitude;
+            lng = locations.first.longitude;
+          }
+        } catch (e) {
+          debugPrint("onPickLocationSearchClick geocode error: $e");
+        }
+      }
 
+      if (lat != null && lng != null) {
+        pickLat.value = lat;
+        pickLng.value = lng;
+        if (Get.isRegistered<BookingRideScreenController>()) {
+          Get.find<BookingRideScreenController>().updateMarkerPosition(lat, lng);
+        }
       }
     }
   }
-
 
   onDropLocationSearchClick(Prediction prediction) async {
     selectedLocationData.value = prediction;
     if (prediction.description != null) {
       dropAddressController.value.text = prediction.description!;
+      dropAddressText.value = prediction.description!; // Reactive update
+      isDropLocationSelected.value = true;
 
-      List<Location> locations = await locationFromAddress(prediction.description!);
-      if (locations.isNotEmpty) {
-        dropLat.value = locations.first.latitude;
-        dropLng.value = locations.first.longitude;
-        Get.find<BookingRideScreenController>().updateMarkerPosition(dropLat.value, dropLng.value);
-        isDropLocationSelected.value = true;
+      double? lat = double.tryParse(prediction.lat ?? '');
+      double? lng = double.tryParse(prediction.lng ?? '');
+
+      if (lat == null || lng == null) {
+        try {
+          List<Location> locations = await locationFromAddress(prediction.description!);
+          if (locations.isNotEmpty) {
+            lat = locations.first.latitude;
+            lng = locations.first.longitude;
+          }
+        } catch (e) {
+          debugPrint("onDropLocationSearchClick geocode error: $e");
+        }
+      }
+
+      if (lat != null && lng != null) {
+        dropLat.value = lat;
+        dropLng.value = lng;
+        if (Get.isRegistered<BookingRideScreenController>()) {
+          Get.find<BookingRideScreenController>().updateMarkerPosition(dropLat.value, dropLng.value);
+        }
       }
     }
   }

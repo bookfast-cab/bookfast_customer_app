@@ -49,13 +49,16 @@ class ProfileScreenController extends GetxController{
     );
   }
 
-  hitGetProfile({required Function() callBack}) async {
+  hitGetProfile({required Function() callBack, bool showLoader = false}) async {
     if (!await AppFunctions.hasNetwork()) {
       AppCommonWidgets.showAppToast(AppStrings.strNoInternet);
       return;
     }
 
-    var response = await ApiHandler().get(endPoint: ApiConstants.apiCustomerGetProfile);
+    var response = await ApiHandler().get(
+      endPoint: ApiConstants.apiCustomerGetProfile,
+      showLoader: showLoader,
+    );
 
     ProfileModel model = ProfileModel.fromJson(response);
     if (model.success == true) {
@@ -69,13 +72,26 @@ class ProfileScreenController extends GetxController{
        // profilePicUrl.value = model.data?.profilePicture ?? '';
         profilePicUrl.value = AppFunctions.getImagePath(model.data?.profilePicture ?? '');
 
+        if (model.data?.wallet != null) {
+          try {
+            String? rawUser = await SessionManager.getUserData();
+            if (rawUser != null && rawUser.isNotEmpty) {
+              Map<String, dynamic> userMap = json.decode(rawUser);
+              if (userMap["data"] != null && userMap["data"] is Map) {
+                userMap["data"]["wallet"] = model.data!.wallet;
+              } else {
+                userMap["wallet"] = model.data!.wallet;
+              }
+              await SessionManager.setUserData(json.encode(userMap));
+            }
+          } catch (_) {}
+        }
 
         callBack();
       }
     } else {
-      if (loginModel.value.message != null) {
-        AppFunctions.openDialog(CommonAlertDialog(description: loginModel.value.message!, okCallback: () {}));
-        // AppCommonWidgets.showAppToast(loginModel.value.message!);
+      if (model.message != null && showLoader) {
+        AppCommonWidgets.showAppToast(model.message!);
       }
     }
   }

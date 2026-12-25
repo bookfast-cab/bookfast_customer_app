@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:bookfast_customer/models/vehicle_type_model.dart';
 import 'package:intl/intl.dart';
 
 DashboardModel dashboardDataModelFromJson(String str) => DashboardModel.fromJson(json.decode(str));
@@ -34,30 +35,80 @@ class DashboardModel {
   };
 }
 
+
+class PromotionalBannerData {
+  int? id;
+  String? title;
+  String? imageUrl;
+  String? type;
+  String? link;
+
+  PromotionalBannerData({this.id, this.title, this.imageUrl, this.type, this.link});
+
+  factory PromotionalBannerData.fromJson(Map<String, dynamic> json) => PromotionalBannerData(
+    id: json["id"],
+    title: json["title"],
+    imageUrl: json["image_url"],
+    type: json["type"],
+    link: json["link"],
+  );
+
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "title": title,
+    "image_url": imageUrl,
+    "type": type,
+    "link": link,
+  };
+}
+
 class DashBoardData {
   AppUpdate? appUpdate;
   ActiveTrip? activeTrip;
   String? helplineNumber;
+  List<VehicleTypeModel>? vehicleTypes;
   List<NearbyDriver>? nearbyDrivers;
+  List<PromotionalBannerData>? promotionalBanners;
+
+  List<VehicleTypeModel>? get vehiclesList => vehicleTypes;
+  set vehiclesList(List<VehicleTypeModel>? value) => vehicleTypes = value;
+
   DashBoardData({
     this.appUpdate,
     this.activeTrip,
     this.helplineNumber,
-    this.nearbyDrivers
-  });
+    this.nearbyDrivers,
+    this.promotionalBanners,
+    this.vehicleTypes,
+    List<VehicleTypeModel>? vehiclesList,
+  }) {
+    if (vehiclesList != null && vehicleTypes == null) {
+      vehicleTypes = vehiclesList;
+    }
+  }
 
-  factory DashBoardData.fromJson(Map<String, dynamic> json) => DashBoardData(
-    appUpdate: json["appUpdate"] == null ? null : AppUpdate.fromJson(json["appUpdate"]),
-    activeTrip: json["activeTrip"] == null ? null : ActiveTrip.fromJson(json["activeTrip"]),
-    helplineNumber: json["helpline_number"],
-    nearbyDrivers: json["nearbyDrivers"] == null ? [] : List<NearbyDriver>.from(json["nearbyDrivers"]!.map((x) => NearbyDriver.fromJson(x))),
-  );
+  factory DashBoardData.fromJson(Map<String, dynamic> json) {
+    final rawVehicleTypes = json["vehicleTypes"] ?? json["vehiclesList"] ?? json["vehicle_types"];
+    return DashBoardData(
+      appUpdate: json["appUpdate"] == null ? null : AppUpdate.fromJson(json["appUpdate"]),
+      activeTrip: json["activeTrip"] == null ? null : ActiveTrip.fromJson(json["activeTrip"]),
+      helplineNumber: json["helpline_number"],
+      vehicleTypes: rawVehicleTypes == null
+          ? []
+          : List<VehicleTypeModel>.from((rawVehicleTypes as List).map((x) => VehicleTypeModel.fromJson(x))),
+      nearbyDrivers: json["nearbyDrivers"] == null ? [] : List<NearbyDriver>.from(json["nearbyDrivers"]!.map((x) => NearbyDriver.fromJson(x))),
+      promotionalBanners: json["promotionalBanners"] == null ? [] : List<PromotionalBannerData>.from(json["promotionalBanners"]!.map((x) => PromotionalBannerData.fromJson(x))),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     "appUpdate": appUpdate?.toJson(),
     "activeTrip": activeTrip?.toJson(),
     "helpline_number": helplineNumber,
+    "vehicleTypes": vehicleTypes == null ? [] : List<dynamic>.from(vehicleTypes!.map((x) => x.toJson())),
+    "vehiclesList": vehicleTypes == null ? [] : List<dynamic>.from(vehicleTypes!.map((x) => x.toJson())),
     "nearbyDrivers": nearbyDrivers == null ? [] : List<dynamic>.from(nearbyDrivers!.map((x) => x.toJson())),
+    "promotionalBanners": promotionalBanners == null ? [] : List<dynamic>.from(promotionalBanners!.map((x) => x.toJson())),
   };
 }
 
@@ -374,23 +425,27 @@ class NearbyDriver {
   int? id;
   double? latitude;
   double? longitude;
+  int? cabCategory;
 
   NearbyDriver({
     this.id,
     this.latitude,
     this.longitude,
+    this.cabCategory,
   });
 
   factory NearbyDriver.fromJson(Map<String, dynamic> json) => NearbyDriver(
     id: json["id"],
     latitude: json["latitude"]?.toDouble(),
     longitude: json["longitude"]?.toDouble(),
+    cabCategory: json["cabCategory"],
   );
 
   Map<String, dynamic> toJson() => {
     "id": id,
     "latitude": latitude,
     "longitude": longitude,
+    "cabCategory": cabCategory,
   };
 }
 

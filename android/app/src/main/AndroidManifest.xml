@@ -13,12 +13,27 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    
+    <!-- Explicitly removing foreground service permissions to ensure no third-party package includes them -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove" />
 
     <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false"
+        tools:replace="android:required" />
+
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false"
+        tools:replace="android:required" />
 
     <application
         android:label="BookFast"
@@ -80,12 +95,8 @@
             android:value="2" />
        <meta-data
            android:name="com.google.android.geo.API_KEY"
-                   android:value="AIzaSyByWZryRtT2dQJCMX8yOVtvNrWICobwZzo"
+                   android:value="AIzaSyBaR2Hhk0SYpjKb5pORwpTnF0qIk9VjYDc"
         />
-<!--        android:value="AIzaSyA7zh8ogzWlvH3c4eyuPEE42i9PVsI_vio"-->
-
-        <!--           android:value="AIzaSyByWZryRtT2dQJCMX8yOVtvNrWICobwZzo"-->
-<!--           />-->
         <meta-data
             android:name="com.google.android.gms.version"
             android:value="@integer/google_play_services_version" />

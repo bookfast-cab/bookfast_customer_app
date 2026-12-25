@@ -3,6 +3,7 @@
 //     final tripDetailModel = tripDetailModelFromJson(jsonString);
 
 import 'dart:convert';
+import 'package:bookfast_customer/models/dashboard_model.dart';
 
 TripDetailModel tripDetailModelFromJson(String str) => TripDetailModel.fromJson(json.decode(str));
 
@@ -101,6 +102,8 @@ class TripDetailData {
   int? remainingAmountFromDriver;
   int? createdbyadmin;
   DriverData? driver;
+  String? maskedNumber;
+  List<NearbyDriver>? nearbyDrivers;
 
   TripDetailData({
     this.id,
@@ -171,6 +174,8 @@ class TripDetailData {
     this.remainingAmountFromDriver,
     this.createdbyadmin,
     this.driver,
+    this.maskedNumber,
+    this.nearbyDrivers,
   });
 
   factory TripDetailData.fromJson(Map<String, dynamic> json) => TripDetailData(
@@ -240,9 +245,11 @@ class TripDetailData {
     paymentDetail: json["paymentDetail"] == null ? null : PaymentDetail.fromJson(json["paymentDetail"]),
     amountGivenToDriver: json["amountGivenToDriver"],
     driverPaymentMethod: json["driverPaymentMethod"],
-    remainingAmountFromDriver: json["remainingAmountFromDriver"],
+    remainingAmountFromDriver: (json["remainingAmountFromDriver"] as num?)?.toInt(),
     createdbyadmin: json["createdbyadmin"],
     driver: json["driver"] == null ? null : DriverData.fromJson(json["driver"]),
+    maskedNumber: json["masked_number"],
+    nearbyDrivers: json["nearbyDrivers"] == null ? [] : List<NearbyDriver>.from(json["nearbyDrivers"]!.map((x) => NearbyDriver.fromJson(x))),
   );
 
   Map<String, dynamic> toJson() => {
@@ -315,6 +322,8 @@ class TripDetailData {
     "remainingAmountFromDriver": remainingAmountFromDriver,
     "createdbyadmin": createdbyadmin,
     "driver": driver?.toJson(),
+    "masked_number": maskedNumber,
+    "nearbyDrivers": nearbyDrivers == null ? [] : List<dynamic>.from(nearbyDrivers!.map((x) => x.toJson())),
   };
 }
 class PaymentDetail {
@@ -332,6 +341,10 @@ class PaymentDetail {
   int? driverAllowance;
   DateTime? returnPickupDate;
   String? returnPickupTime;
+  bool? paymentSettled;
+  String? customerPaymentMode;
+  double? walletPaid;
+  double? cashPaid;
 
   PaymentDetail({
     this.km,
@@ -348,6 +361,10 @@ class PaymentDetail {
     this.driverAllowance,
     this.returnPickupDate,
     this.returnPickupTime,
+    this.paymentSettled,
+    this.customerPaymentMode,
+    this.walletPaid,
+    this.cashPaid,
   });
 
   factory PaymentDetail.fromJson(Map<String, dynamic> json) => PaymentDetail(
@@ -358,13 +375,17 @@ class PaymentDetail {
     tollTax: json["toll_tax"],
     baseFare: json["base_fare"],
     subTotal: json["sub_total"]?.toDouble(),
-    totalFare: json["total_fare"],
+    totalFare: json["total_fare"]?.toString(),
     pricePerKm: json["price_per_km"],
     additionalFare: json["additional_fare"]?.toDouble(),
     nightAllowance: json["night_allowance"],
     driverAllowance: json["driver_allowance"],
-    returnPickupDate: json["return_pickup_date"] == null ? null : DateTime.parse(json["return_pickup_date"]),
+    returnPickupDate: json["return_pickup_date"] == null ? null : DateTime.tryParse(json["return_pickup_date"].toString()),
     returnPickupTime: json["return_pickup_time"],
+    paymentSettled: json["payment_settled"] == true || json["payment_settled"] == 1,
+    customerPaymentMode: json["customer_payment_mode"]?.toString(),
+    walletPaid: (json["wallet_paid"] as num?)?.toDouble() ?? double.tryParse(json["wallet_paid"]?.toString() ?? ''),
+    cashPaid: (json["cash_paid"] as num?)?.toDouble() ?? double.tryParse(json["cash_paid"]?.toString() ?? ''),
   );
 
   Map<String, dynamic> toJson() => {
@@ -380,8 +401,14 @@ class PaymentDetail {
     "additional_fare": additionalFare,
     "night_allowance": nightAllowance,
     "driver_allowance": driverAllowance,
-    "return_pickup_date": "${returnPickupDate!.year.toString().padLeft(4, '0')}-${returnPickupDate!.month.toString().padLeft(2, '0')}-${returnPickupDate!.day.toString().padLeft(2, '0')}",
+    "return_pickup_date": returnPickupDate == null
+        ? null
+        : "${returnPickupDate!.year.toString().padLeft(4, '0')}-${returnPickupDate!.month.toString().padLeft(2, '0')}-${returnPickupDate!.day.toString().padLeft(2, '0')}",
     "return_pickup_time": returnPickupTime,
+    "payment_settled": paymentSettled,
+    "customer_payment_mode": customerPaymentMode,
+    "wallet_paid": walletPaid,
+    "cash_paid": cashPaid,
   };
 }
 

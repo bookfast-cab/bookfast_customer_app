@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:flutter_config/flutter_config.dart';
 
 
 bool isGlobalPaidUser = false;
@@ -13,10 +14,14 @@ void main() async {
   // if(Platform.isAndroid) {
     await Firebase.initializeApp();
     FCMNotificationHandler.init();
+
+    await FlutterConfig.loadEnvVariables();
+    
   // }
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]).then((_) {
+    
     runApp(MyApp());
   });
 }

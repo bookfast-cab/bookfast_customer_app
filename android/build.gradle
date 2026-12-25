@@ -1,5 +1,5 @@
 buildscript {
-    ext.kotlin_version = '2.0.10'
+    ext.kotlin_version = '2.1.0'
     repositories {
         google()
         mavenCentral()
@@ -27,6 +27,34 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(':app')
 }
+
+// flutter_config-2.0.2 is an old package incompatible with AGP 8+.
+// - Injects missing namespace (required since AGP 8+)
+// - Aligns Java and Kotlin JVM targets to 1.8 to prevent "Inconsistent JVM-target" error
+// - Forces compileSdk 34 so android:attr/lStar (API 31+) is found during resource linking
+subprojects { subproject ->
+    if (subproject.name == 'flutter_config') {
+        subproject.afterEvaluate {
+            if (subproject.android != null) {
+                if (!subproject.android.namespace) {
+                    subproject.android.namespace = 'com.byneapp.flutter_config'
+                }
+                // lStar attr requires compileSdk >= 31; set to 34 to match the app module
+                subproject.android.compileSdkVersion 34
+                subproject.android.compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_1_8
+                    targetCompatibility JavaVersion.VERSION_1_8
+                }
+                subproject.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                    kotlinOptions {
+                        jvmTarget = '1.8'
+                    }
+                }
+            }
+        }
+    }
+}
+
 
 tasks.register("clean", Delete) {
     delete rootProject.buildDir

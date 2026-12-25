@@ -11,10 +11,16 @@ import '../widgets/app_container_widget.dart';
 import '../widgets/app_text_widget.dart';
 
 class BookingSuccessfullDialog extends StatefulWidget {
-  BookingSuccessfullDialog({super.key, required this.trackOrderCallback, required this.homeCallback});
+  BookingSuccessfullDialog({
+    super.key,
+    required this.trackOrderCallback,
+    required this.homeCallback,
+    this.buttonTitle = "OK",
+  });
 
   Function() trackOrderCallback;
   Function() homeCallback;
+  final String buttonTitle;
 
   @override
   State<BookingSuccessfullDialog> createState() => _BookingSuccessfullDialogState();
@@ -65,7 +71,7 @@ class _BookingSuccessfullDialogState extends State<BookingSuccessfullDialog> {
                     style: AppTextStyles.headingH1TextStyle(
                       fontSize: AppDimensions.dmEighteen,
                       fontWeight: FontWeight.w600,
-                      textColor: AppColors.bfPrimaryColor,
+                      textColor: AppColors.bfprimarythemeColor2,
                     ),
                   ),
                 ),
@@ -99,9 +105,9 @@ class _BookingSuccessfullDialogState extends State<BookingSuccessfullDialog> {
                 // Button Section: Track and Home
       
                 AppButton(
-                  title: "Track",
+                  title: widget.buttonTitle,
                   textColor: AppColors.whiteColor,
-                  bgColor: AppColors.bfPrimaryColor,
+                  bgColor: AppColors.bfprimarythemeColor2,
                   onClick: () {
                     widget.homeCallback();
                   },

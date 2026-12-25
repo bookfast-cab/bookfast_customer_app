@@ -8,29 +8,34 @@ import '../utils/app_functions.dart';
 
 class AppSocketHandler {
   var searchingMessage = "Finding a driver...";
-  late socket_io.Socket socket ;
+  late socket_io.Socket socket;
+  bool isInitialized = false;
 
   Future<bool> init({Function? onConnect}) async {
 
     String? token = await SessionManager.getAuthToken();
 
-    print('AppSocketHandler: init');
+    print('AppSocketHandler: init with token: ${token != null && token.isNotEmpty ? "Available" : "Null"}');
     socket = socket_io.io(
     ApiConstants.socketBaseUrl,
     socket_io.OptionBuilder()
         .enableMultiplex()
         .setTransports(['websocket']) // for Flutter or Dart VM
-        .disableAutoConnect() // disable auto-connection
-        .setExtraHeaders({"authorization":token})
+        .enableReconnection()
+        .setReconnectionAttempts(10)
+        .setReconnectionDelay(2000)
+        .setAuth({'token': token})
+        .setExtraHeaders({"authorization": token})
         .build());
+    isInitialized = true;
     socket.connect();
     socket.onConnect((data) {
       if (onConnect != null) {
         onConnect();
       }
-      print('AppSocketHandler: Connect, $data');
+      print('AppSocketHandler: Connected, id: ${socket.id}, data: $data');
       socket.onAny((event, data) {
-        // print("Driver received event: $event with data: $data");
+        print("Customer socket received event: $event with data: $data");
       });
     });
     // socket.onConnecting((data) {

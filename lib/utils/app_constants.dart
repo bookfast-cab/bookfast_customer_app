@@ -9,7 +9,10 @@ class AppConstants {
   // Other urls
 
   // static const keyAndroidGoogleMap = 'AIzaSyA7zh8ogzWlvH3c4eyuPEE42i9PVsI_vio';
-  static const keyAndroidGoogleMap = 'AIzaSyByWZryRtT2dQJCMX8yOVtvNrWICobwZzo';
+
+  // old universal static const keyAndroidGoogleMap = 'AIzaSyByWZryRtT2dQJCMX8yOVtvNrWICobwZzo';
+
+  static const keyAndroidGoogleMap = 'AIzaSyBaR2Hhk0SYpjKb5pORwpTnF0qIk9VjYDc';
   static const agoraAppId = 'e0bdda965204423b95bde547c6c57de7';
 
   // book-fast urls
