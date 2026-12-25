@@ -397,7 +397,15 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
           ),
           
           // Action Buttons
-            _buildCircularActionButton(Icons.call, AppColors.bfprimarythemeColor2, () => _makePhoneCall(tripDetail.driver?.phoneNumber ?? '')),
+            _buildCircularActionButton(
+              Icons.call,
+              (tripDetail.maskedNumber != null && tripDetail.maskedNumber!.trim().isNotEmpty)
+                  ? AppColors.bfprimarythemeColor2
+                  : Colors.grey,
+              (tripDetail.maskedNumber != null && tripDetail.maskedNumber!.trim().isNotEmpty)
+                  ? () => _makePhoneCall(tripDetail.maskedNumber!.trim())
+                  : null,
+            ),
           // Row(
           //   children: [
           //     // const SizedBox(width: 12),
@@ -409,7 +417,7 @@ class CurrentRideDetailScreenState extends State<CurrentRideDetailScreen> with W
     );
   }
 
-  Widget _buildCircularActionButton(IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildCircularActionButton(IconData icon, Color color, VoidCallback? onTap) {
     return InkWell(
       onTap: onTap,
       child: Container(

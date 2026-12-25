@@ -6,6 +6,7 @@ import '../services/networking/api_constants.dart';
 import '../services/networking/api_handler.dart';
 import '../ui/dialogs/common_alert_dialog.dart';
 import '../ui/widgets/app_common_widgets.dart';
+import '../utils/app_constants.dart';
 import '../utils/app_functions.dart';
 import '../utils/app_strings.dart';
 
@@ -28,6 +29,18 @@ class MyRidesHistoryScreenController extends GetxController {
   var acceptedRidesCount = 0.obs;
   var scheduledRidesCount = 0.obs;
 
+  static bool isUpcomingScheduledRide(TripHistoryListData ride) {
+    final int status = int.tryParse(ride.status?.toString() ?? '-1') ?? -1;
+    final bool isSched = ride.isScheduled == 1 ||
+        ride.isScheduled == '1' ||
+        ride.isScheduled == true ||
+        status == AppConstants.statusScheduled;
+    return isSched &&
+        status != AppConstants.statusCompleted &&
+        status != AppConstants.statusCancelled &&
+        status != AppConstants.statusMissed;
+  }
+
   Future<void> hitFetchScheduledRidesCount() async {
     if (!await AppFunctions.hasNetwork()) return;
     try {
@@ -42,30 +55,22 @@ class MyRidesHistoryScreenController extends GetxController {
         int pending = 0;
         int accepted = 0;
         int scheduled = 0;
-        int totalUpcoming = 0;
 
         for (var ride in model.data!) {
           final int status = int.tryParse(ride.status?.toString() ?? '-1') ?? -1;
-          final bool isSched = ride.isScheduled == 1 ||
-              ride.isScheduled == '1' ||
-              ride.isScheduled == true;
-
-          // Exclude Completed (4) and Cancelled (5)
-          if (status != 4 && status != 5) {
+          if (status != AppConstants.statusCompleted &&
+              status != AppConstants.statusCancelled &&
+              status != AppConstants.statusMissed) {
             if (status == 0) pending++;
             if (status == 1) accepted++;
-            if (isSched) scheduled++;
-
-            if (status == 0 || status == 1 || isSched) {
-              totalUpcoming++;
-            }
+            if (isUpcomingScheduledRide(ride)) scheduled++;
           }
         }
 
         pendingRidesCount.value = pending;
         acceptedRidesCount.value = accepted;
         scheduledRidesCount.value = scheduled;
-        upcomingRidesCount.value = totalUpcoming;
+        upcomingRidesCount.value = scheduled;
       }
     } catch (e) {
       print("Error fetching upcoming rides count: $e");
@@ -99,7 +104,7 @@ class MyRidesHistoryScreenController extends GetxController {
     super.onClose();
   }
 
-  hitTripHistory({required Function() callBack, bool showLoader = true}) async {
+  hitTripHistory({required Function() callBack, bool showLoader = true, int limit = 20}) async {
     myRides.clear();
     currentPage.value = 1;
 
@@ -108,7 +113,7 @@ class MyRidesHistoryScreenController extends GetxController {
       return;
     }
     isLoading.value = true;
-    String url = "${ApiConstants.apiCustomerTripHistory}?page=${currentPage.value}&limit=20";
+    String url = "${ApiConstants.apiCustomerTripHistory}?page=${currentPage.value}&limit=$limit";
 
     if (selectedStatus.value == 0) {
       url = url + "&type=";
@@ -125,7 +130,7 @@ class MyRidesHistoryScreenController extends GetxController {
         currentPage.value = model.pagination?.page ?? 0;
         totalPages.value = model.pagination?.totalPages ?? 0;
         print('model----- ${model.data}');
-        if ((model.data?.length ?? 0) < 20) {
+        if ((model.data?.length ?? 0) < limit) {
           hasMore.value = false;
         } else {
           hasMore.value = true;

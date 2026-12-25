@@ -7,6 +7,7 @@ import 'package:bookfast_customer/ui/dialogs/cancel_ride_dialog.dart';
 import 'package:bookfast_customer/ui/screens/app_drawer.dart';
 import 'package:bookfast_customer/ui/screens/banner_manager.dart';
 import 'package:bookfast_customer/ui/screens/my_rides_history_screen.dart';
+import 'package:bookfast_customer/ui/screens/notificatoin_screen.dart';
 import 'package:bookfast_customer/ui/screens/search_drop_location_screen.dart';
 import 'package:bookfast_customer/ui/widgets/app_common_widgets.dart';
 import 'package:bookfast_customer/utils/app_functions.dart';
@@ -24,6 +25,7 @@ import '../dialogs/comman_searching_dialog.dart';
 import '../dialogs/common_alert_dialog.dart';
 import '../dialogs/payment_dialog.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_constants.dart';
 import '../../utils/app_images.dart';
 import 'current_ride_detail.dart';
 
@@ -94,7 +96,12 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                 ],
               ),
               actions: [
-                Stack(
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  Get.to(() => const NotificationScreen()); // Apni screen ka naam yahan daalein
+                },
+                child: Stack(
                   alignment: Alignment.center,
                   children: [
                     const Icon(Icons.notifications_none, color: Colors.black, size: 28),
@@ -113,8 +120,9 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(width: 16),
-              ],
+              ),
+              const SizedBox(width: 16),
+            ],
             ),
             body: Column(
               children: [
@@ -165,118 +173,130 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                         );
                       }),
 
-                      // ── Location Card & Scheduled Rides Button (Overlay on Map) ──
+                      // ── Location Card (Overlay on Map) ──
                       Positioned(
                         top: 0,
                         left: 0,
                         right: 0,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _locationCard(),
-                            _scheduledRidesButton(),
-                          ],
-                        ),
+                        child: _locationCard(),
                       ),
 
-                      // ── Loader / Recenter button (bottom-right, above support FAB) ──
+                      // ── Upcoming Rides Button (bottom-left of the map) ──
                       Positioned(
-                        bottom: 40,
-                        right: 16,
-                        child: Obx(() {
-                          final isLocating = _controller.currentPosition.value == null;
-                          return AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 300),
-                            child: isLocating
-                                // Spinner while location is being fetched
-                                ? Container(
-                                    key: const ValueKey('loader'),
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.15),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        )
-                                      ],
-                                    ),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(10.0),
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
-                                      ),
-                                    ),
-                                  )
-                                // Recenter button after location is ready
-                                : GestureDetector(
-                                    key: const ValueKey('recenter'),
-                                    onTap: () {
-                                      // Directly animate to known position — no GPS re-fetch needed
-                                      final pos = _controller.currentPosition.value;
-                                      if (pos != null) {
-                                        _controller.mapController?.animateCamera(
-                                          CameraUpdate.newCameraPosition(
-                                            CameraPosition(
-                                              target: LatLng(pos.latitude, pos.longitude),
-                                              zoom: 17.0,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                                    child: Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        shape: BoxShape.circle,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withOpacity(0.15),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 2),
-                                          )
-                                        ],
-                                      ),
-                                      child: const Icon(
-                                        Icons.my_location,
-                                        color: Colors.blue,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                          );
-                        }),
+                        bottom: 16,
+                        left: 16,
+                        child: _upcomingRidesButton(),
                       ),
 
-                      // ── Support Floating Action Button ──
+                      // ── Map Floating Controls (Recenter & Customer Support) ──
                       Positioned(
                         bottom: 16,
                         right: 16,
-                        child: Obx(() {
-                          bool showFloatingButton = _myRidesHistoryScreenController.myRides
-                              .any((ride) => (ride.status ?? 0) == 0);
-                          if (!showFloatingButton) return const SizedBox();
-                          return FloatingActionButton(
-                            backgroundColor: AppColors.bfPrimaryColor,
-                            onPressed: () async {
-                              String? helpline = await SessionManager.getHelplineNumber();
-                              final numberToCall = helpline?.isNotEmpty == true ? helpline : "8817430000";
-                              final Uri callUri = Uri.parse("tel:$numberToCall");
-                              if (await canLaunchUrl(callUri)) {
-                                await launchUrl(callUri);
-                              } else {
-                                print("Could not launch $callUri");
-                              }
-                            },
-                            child: Image.asset(AppImages.icCustomerService, width: 30, height: 30),
-                          );
-                        }),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            // Recenter / Loader button
+                            Obx(() {
+                              final isLocating = _controller.currentPosition.value == null;
+                              return AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: isLocating
+                                    // Spinner while location is being fetched
+                                    ? Container(
+                                        key: const ValueKey('loader'),
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.15),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2),
+                                            )
+                                          ],
+                                        ),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(9.0),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                            valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                                          ),
+                                        ),
+                                      )
+                                    // Recenter button after location is ready
+                                    : GestureDetector(
+                                        key: const ValueKey('recenter'),
+                                        onTap: () {
+                                          final pos = _controller.currentPosition.value;
+                                          if (pos != null) {
+                                            _controller.mapController?.animateCamera(
+                                              CameraUpdate.newCameraPosition(
+                                                CameraPosition(
+                                                  target: LatLng(pos.latitude, pos.longitude),
+                                                  zoom: 17.0,
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            shape: BoxShape.circle,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black.withOpacity(0.15),
+                                                blurRadius: 6,
+                                                offset: const Offset(0, 2),
+                                              )
+                                            ],
+                                          ),
+                                          child: const Icon(
+                                            Icons.my_location,
+                                            color: Colors.blue,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                              );
+                            }),
+
+                            // Customer Support Floating Button (placed below recenter button, no overlap)
+                            Obx(() {
+                              bool showFloatingButton = _myRidesHistoryScreenController.myRides
+                                  .any((ride) => (ride.status ?? 0) == 0);
+                              if (!showFloatingButton) return const SizedBox.shrink();
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: FloatingActionButton(
+                                    heroTag: "home_customer_support_fab",
+                                    elevation: 4,
+                                    backgroundColor: AppColors.bfPrimaryColor,
+                                    onPressed: () async {
+                                      String? helpline = await SessionManager.getHelplineNumber();
+                                      final numberToCall = helpline?.isNotEmpty == true ? helpline : "8817430000";
+                                      final Uri callUri = Uri.parse("tel:$numberToCall");
+                                      if (await canLaunchUrl(callUri)) {
+                                        await launchUrl(callUri);
+                                      } else {
+                                        print("Could not launch $callUri");
+                                      }
+                                    },
+                                    child: Image.asset(AppImages.icCustomerService, width: 22, height: 22),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -294,28 +314,24 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
   Widget _topPromoBanner() {
     return Obx(() {
       var banners = _controller.dashboardData.value?.promotionalBanners;
-
-
       return PromoBannerSlider(banners: banners);
     });
   }
 
-  // Location card shown above the map
-  // Location card shown above the map
-  // Location card shown above the map
+  // Compact Location card shown above the map
   Widget _locationCard() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.07),
-            blurRadius: 12,
+            blurRadius: 10,
             spreadRadius: 1,
-            offset: const Offset(0, 4),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -327,23 +343,23 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 11,
-                height: 11,
+                width: 9,
+                height: 9,
                 decoration: BoxDecoration(
                   color: Colors.blue.shade700,
                   shape: BoxShape.circle,
                 ),
               ),
               Container(
-                height: 28,
+                height: 20,
                 width: 1.5,
-                margin: const EdgeInsets.symmetric(vertical: 4),
+                margin: const EdgeInsets.symmetric(vertical: 2),
                 color: Colors.grey.shade400,
               ),
-              const Icon(Icons.location_on, color: Colors.red, size: 18),
+              const Icon(Icons.location_on, color: Colors.red, size: 16),
             ],
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 10),
           // Text column
           Expanded(
             child: Column(
@@ -352,17 +368,13 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                 // ─── PICKUP LOCATION CLICK AREA ───
                 InkWell(
                   onTap: () {
-                    _searchDropLocationController.isFromBookingScreen.value = true;
-                    Get.to(() => const SearchDropLocationScreen())?.then((value) {
-                      if (_searchDropLocationController.pickLat.value != 0.0 &&
-                          _searchDropLocationController.pickLng.value != 0.0) {
-                        _controller.hitCustomerGetDashBoardApi(callBack: () {});
-                      }
+                    _searchDropLocationController.isFromBookingScreen.value = false;
+                    Get.to(() => const SearchDropLocationScreen())?.then((_) {
+                      _controller.hitCustomerGetDashBoardApi(callBack: () {});
                       if (_searchDropLocationController.dropAddressController.value.text.isNotEmpty) {
-                        Future.delayed(const Duration(seconds: 1), () {
-                          _controller.hitCheckFareApi(callBack: () {
-                            openFareBottomSheet(Get.context!);
-                          });
+                        _controller.polyline.refresh();
+                        _controller.hitCheckFareApi(callBack: () {
+                          openFareBottomSheet(Get.context!);
                         });
                       }
                     });
@@ -370,14 +382,13 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                   child: Container(
                     width: double.infinity,
                     color: Colors.transparent, 
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text("PICKUP LOCATION",
-                            style: TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-                        const SizedBox(height: 3),
-                        // FIXED: Listen to text changes properly
+                            style: TextStyle(color: Colors.grey, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.4)),
+                        const SizedBox(height: 1),
                         Obx(() {
                           return ValueListenableBuilder<TextEditingValue>(
                             valueListenable: _searchDropLocationController.pickAddressController.value,
@@ -386,7 +397,7 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                               if (pickText.isEmpty) pickText = "Fetching location...";
                               return Text(
                                 pickText,
-                                style: const TextStyle(color: Colors.black87, fontSize: 13, fontWeight: FontWeight.w600),
+                                style: const TextStyle(color: Colors.black87, fontSize: 12, fontWeight: FontWeight.w600),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               );
@@ -398,38 +409,32 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                   ),
                 ),
                 
-                const Divider(height: 12),
+                const Divider(height: 8),
                 
                 // ─── DROP LOCATION CLICK AREA ───
                 InkWell(
                   onTap: () {
                     _searchDropLocationController.isFromBookingScreen.value = false;
                     Get.to(() => const SearchDropLocationScreen())?.then((_) {
-                      Future.delayed(const Duration(seconds: 1), () {
-                        if (_searchDropLocationController.pickLat.value != 0.0 &&
-                            _searchDropLocationController.pickLng.value != 0.0) {
-                          _controller.hitCustomerGetDashBoardApi(callBack: () {});
-                        }
-                        if (_searchDropLocationController.dropAddressController.value.text.isNotEmpty) {
-                          _controller.polyline.refresh();
-                          _controller.hitCheckFareApi(callBack: () {
-                            openFareBottomSheet(Get.context!);
-                          });
-                        }
-                      });
+                      _controller.hitCustomerGetDashBoardApi(callBack: () {});
+                      if (_searchDropLocationController.dropAddressController.value.text.isNotEmpty) {
+                        _controller.polyline.refresh();
+                        _controller.hitCheckFareApi(callBack: () {
+                          openFareBottomSheet(Get.context!);
+                        });
+                      }
                     });
                   },
                   child: Container(
                     width: double.infinity,
                     color: Colors.transparent, 
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text("DROP LOCATION?",
-                            style: TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-                        const SizedBox(height: 3),
-                        // FIXED: Listen to text changes properly
+                            style: TextStyle(color: Colors.grey, fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.4)),
+                        const SizedBox(height: 1),
                         Obx(() {
                           return ValueListenableBuilder<TextEditingValue>(
                             valueListenable: _searchDropLocationController.dropAddressController.value,
@@ -440,7 +445,7 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                                 dropText,
                                 style: TextStyle(
                                   color: dropText == "Enter drop location" ? Colors.black45 : Colors.black87,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 maxLines: 1,
@@ -456,194 +461,34 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           // Target icon
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.my_location, color: Colors.black54, size: 18),
+            child: const Icon(Icons.my_location, color: Colors.black54, size: 16),
           ),
         ],
       ),
     );
   }
 
-  // Upcoming rides floating button on the map with Pending, Accepted & Scheduled counters
-  Widget _scheduledRidesButton() {
+  // Upcoming rides animated button on the bottom-left of the map
+  Widget _upcomingRidesButton() {
     return Obx(() {
-      final pCount = _myRidesHistoryScreenController.pendingRidesCount.value;
-      final aCount = _myRidesHistoryScreenController.acceptedRidesCount.value;
-      final sCount = _myRidesHistoryScreenController.scheduledRidesCount.value;
       final total = _myRidesHistoryScreenController.upcomingRidesCount.value;
-      final bool hasRides = total > 0;
-
-      final Color themeColor = hasRides ? AppColors.bfprimarythemeColor2 : Colors.grey.shade400;
-      final Color iconBgColor = hasRides ? AppColors.bfCardLightBlue : Colors.grey.shade100;
-
-      return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              Get.to(() => const MyRidesHistoryScreen())?.then((_) {
-                _myRidesHistoryScreenController.hitFetchScheduledRidesCount();
-              });
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-                border: Border.all(
-                  color: hasRides
-                      ? themeColor.withOpacity(0.4)
-                      : Colors.grey.shade200,
-                  width: 1.2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: iconBgColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.departure_board_rounded,
-                      size: 20,
-                      color: hasRides ? themeColor : Colors.grey.shade600,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          "Upcoming Rides",
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildRideCounterChip(
-                                label: "Pending",
-                                count: pCount,
-                                color: Colors.orange.shade800,
-                                bgColor: Colors.orange.shade50,
-                              ),
-                              const SizedBox(width: 6),
-                              _buildRideCounterChip(
-                                label: "Accepted",
-                                count: aCount,
-                                color: AppColors.bfprimarythemeColor2,
-                                bgColor: AppColors.bfCardLightBlue,
-                              ),
-                              const SizedBox(width: 6),
-                              _buildRideCounterChip(
-                                label: "Scheduled",
-                                count: sCount,
-                                color: Colors.indigo.shade800,
-                                bgColor: Colors.indigo.shade50,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: hasRides ? themeColor : Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      "$total",
-                      style: TextStyle(
-                        color: hasRides ? Colors.white : Colors.black87,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 14,
-                    color: Colors.black45,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      return UpcomingRidesAnimatedPill(
+        count: total,
+        onTap: () {
+          Get.to(() => const MyRidesHistoryScreen(onlyScheduled: true))?.then((_) {
+            _myRidesHistoryScreenController.hitFetchScheduledRidesCount();
+          });
+        },
       );
     });
-  }
-
-  Widget _buildRideCounterChip({
-    required String label,
-    required int count,
-    required Color color,
-    required Color bgColor,
-  }) {
-    final bool isActive = count > 0;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: isActive ? bgColor : Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: isActive ? color.withOpacity(0.3) : Colors.grey.shade300,
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            "$label: ",
-            style: TextStyle(
-              fontSize: 10,
-              color: isActive ? color : Colors.grey.shade600,
-              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-            ),
-          ),
-          Text(
-            "$count",
-            style: TextStyle(
-              fontSize: 10,
-              color: isActive ? color : Colors.grey.shade700,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
   }
   
   Widget _buildBottomPanel() {
@@ -651,18 +496,18 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(20),
         ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.06),
             blurRadius: 10,
-            offset: const Offset(0, -5),
+            offset: const Offset(0, -4),
           )
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -676,40 +521,41 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
               _tripOption(3, "Outstation", "Intercity travel", AppImages.icOutStation),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           // Choose your ride header
           const Text("Choose your ride",
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87)),
-          const SizedBox(height: 12),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87)),
+          const SizedBox(height: 6),
           // Vehicle list
           Obx(() {
             double distance = _controller.bookingRideModel.value.data?.km ?? 0.0;
+            final _ = _controller.dashboardData.value;
             return SizedBox(
-              height: 100,
+              height: 76,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  if (distance < 40)
-                  _vehicleOption('Bike', 6, Image.asset(AppImages.icBike, height: 38), "1 Seats"),
-                  const SizedBox(width: 10,),
+                  if (distance < 35)
+                    _vehicleOption('Bike', 6, Image.asset(AppImages.icBike, height: 26), "1 Seats"),
+                  if (distance < 35) const SizedBox(width: 8),
                   
-                  if (distance < 40)
-                  _vehicleOption('Auto', 5, Image.asset(AppImages.icAuto, height: 38), "3 Seats"),
-                  const SizedBox(width: 10),
+                  if (distance < 35)
+                    _vehicleOption('Auto', 5, Image.asset(AppImages.icAuto, height: 26), "3 Seats"),
+                  if (distance < 35) const SizedBox(width: 8),
 
-                  if (distance < 120)
-                    _vehicleOption(AppStrings.strHatchback, 1, Image.asset(AppImages.icHatchback, height: 38), "4 Seats"),
-                  if (distance < 120) const SizedBox(width: 10),
-                  _vehicleOption(AppStrings.strSedan, 2, Image.asset(AppImages.icSedan, height: 38), "4 Seats"),
-                  const SizedBox(width: 10),
-                  _vehicleOption(AppStrings.strSUV, 3, Image.asset(AppImages.icSuv, height: 38), "6 Seats"),
-                  const SizedBox(width: 10),
-                  _vehicleOption(AppStrings.strSUVPrime, 4, Image.asset(AppImages.imgSuvPrime, height: 38), "6 Seats"),
+                  if (distance <= 35)
+                    _vehicleOption(AppStrings.strHatchback, 1, Image.asset(AppImages.icHatchback, height: 26), "4 Seats"),
+                  if (distance <= 35) const SizedBox(width: 8),
+                  
+                  _vehicleOption(AppStrings.strSedan, 2, Image.asset(AppImages.icSedan, height: 26), "4 Seats"),
+                  const SizedBox(width: 8),
+                  _vehicleOption(AppStrings.strSUV, 3, Image.asset(AppImages.icSuv, height: 26), "6 Seats"),
+                  const SizedBox(width: 8),
+                  _vehicleOption(AppStrings.strSUVPrime, 4, Image.asset(AppImages.imgSuvPrime, height: 26), "6 Seats"),
                 ],
               ),
             );
           }),
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -745,29 +591,29 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
               clipBehavior: Clip.none,
               children: [
                 AnimatedScale(
-                  scale: isSelected ? 1.15 : 1.0,
+                  scale: isSelected ? 1.12 : 1.0,
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOut,
-                  child: Image.asset(iconImage, height: 80, fit: BoxFit.contain),
+                  child: Image.asset(iconImage, height: 68, fit: BoxFit.contain), // 80 -> 68 (Balanced size)
                 ),
                 if (isSelected)
                   Positioned(
-                    top: -5,
-                    right: -10,
+                    top: -4,
+                    right: -8,
                     child: Container(
                       decoration: const BoxDecoration(
                         color: Colors.white,
                         shape: BoxShape.circle,
                       ),
-                      child:  Icon(Icons.check_circle, color: Colors.blue.shade700, size: 22),
+                      child: Icon(Icons.check_circle, color: Colors.blue.shade700, size: 20),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4), // 6 -> 4
             Text(title,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.bold,
                   color: isSelected ? Colors.blue.shade700 : Colors.black87,
                 )),
@@ -778,18 +624,18 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
     });
   }
 
-  Widget _vehicleOption(String title, int index, Image image, String seats,{bool? comingsoon=false}) {
+  Widget _vehicleOption(String title, int index, Image image, String seats, {bool? comingsoon}) {
     return Obx(() {
-      bool isSelected = _controller.selectedVehicleTypeIndex.value == index;
+      final bool isDisabled = comingsoon ?? _controller.isVehicleDisabled(index);
+      bool isSelected = _controller.selectedVehicleTypeIndex.value == index && !isDisabled;
       return GestureDetector(
         onTap: () {
-          // if(comingsoon == true) {
-          //   AppCommonWidgets.showAppToast("coming soon...");
-          //   return;
-          // };
+          if (isDisabled) {
+            AppCommonWidgets.showAppToast("Coming soon...");
+            return;
+          }
 
           _controller.selectVehicleType(index);
-          // Old UI behavior logic when selecting vehicle type
           if (_searchDropLocationController.dropAddressController.value.text.isNotEmpty) {
             _controller.hitCheckFareApi(callBack: () {
               if (Get.isBottomSheetOpen ?? false) {
@@ -805,41 +651,50 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 110,
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+              width: 95,
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
               decoration: BoxDecoration(
-                color: (comingsoon == true)?Colors.grey.shade200:Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                color: isDisabled ? Colors.grey.shade200 : Colors.white,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isSelected ? Colors.blue.shade700 : Colors.grey.shade300,
-                  width: isSelected ? 2 : 1,
+                  width: isSelected ? 1.8 : 1,
                 ),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.blue.shade700 : Colors.black87,
+                        color: isDisabled
+                            ? Colors.grey.shade500
+                            : (isSelected ? Colors.blue.shade700 : Colors.black87),
                       )),
-                  const SizedBox(height: 8),
-                  Opacity(opacity: comingsoon == true ? 0.5 : 1.0, child: image),
-                  const SizedBox(height: 6),
-                  Text(seats, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                  const SizedBox(height: 3),
+                  Opacity(opacity: isDisabled ? 0.4 : 1.0, child: image),
+                  const SizedBox(height: 3),
+                  Text(seats,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        color: isDisabled ? Colors.grey.shade400 : Colors.grey,
+                      )),
                 ],
               ),
             ),
-            if (comingsoon == true)
+            if (isDisabled)
               Positioned(
-                bottom: 8,
-                right: 20,
+                bottom: 4,
+                right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.redAccent,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withOpacity(0.1),
@@ -849,7 +704,7 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                     ],
                   ),
                   child: const Text("Coming Soon", 
-                    style: TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold)
+                    style: TextStyle(fontSize: 7, color: Colors.white, fontWeight: FontWeight.bold)
                   ),
                 ),
               ),
@@ -858,13 +713,13 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
       );
     });
   }
-
   // ------ MODERN FARE BOTTOM SHEET (1st UI layout + 2nd UI Confetti and Confirm Logic) ------
 
   void openFareBottomSheet(BuildContext context) {
     final ConfettiController controllerCenter = ConfettiController(duration: const Duration(seconds: 2));
     BookingRideData? initialRideData = _controller.bookingRideModel.value.data;
     _controller.isDateTimeSelected.value = false;
+    _controller.isTripDateSelected.value = false;
 
     showModalBottomSheet(
       context: context,
@@ -1177,7 +1032,7 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                                         Navigator.of(context).pop();
                                       }
                                       _resetHomeAfterBooking();
-                                      showSuccessBookingDialog();
+                                      showSuccessBookingDialog(isScheduled: true, tripId: tripId);
                                     });
                                   });
                                 }, outline: true),
@@ -1195,20 +1050,53 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
                                 if ((rideData?.tripType ?? 1) == 1 || ((rideData?.tripType ?? 1) == 3 && _controller.isDateTimeSelected.value)) {
                                   _controller.isDateTimeSelected.value = false;
                                   _controller.hitConfirmBookingApi(callBack: (String tripId) {
-                                    if (Navigator.of(context).canPop()) {
-                                      Navigator.of(context).pop();
+                                    if (_isBookedRideScheduled()) {
+                                      if (Navigator.of(context).canPop()) {
+                                        Navigator.of(context).pop();
+                                      }
+                                      _resetHomeAfterBooking();
+                                      showSuccessBookingDialog(isScheduled: true, tripId: tripId);
+                                      return;
                                     }
-                                    _resetHomeAfterBooking();
-                                    showSuccessBookingDialog();
+
+                                    Get.dialog(
+                                      CommonSearchingDialog(
+                                        title: 'Please wait...',
+                                        description: 'We are searching the nearest driver for you.',
+                                        barrierDismissible: false,
+                                        onCancel: () {
+                                          if (tripId.isNotEmpty) {
+                                            Get.dialog(CancelRideDialog(
+                                              tripId: tripId,
+                                              onCancelClick: (_) {
+                                                Get.offAll(const HomeMapViewScreen());
+                                              },
+                                            ));
+                                          }
+                                        },
+                                        onRideAccepted: () {
+                                          Navigator.pushAndRemoveUntil(
+                                            Get.overlayContext!,
+                                            MaterialPageRoute(builder: (context) => CurrentRideDetailScreen(tripId: tripId)),
+                                            (route) => false,
+                                          );
+                                        },
+                                      ),
+                                      barrierDismissible: false,
+                                    );
                                   });
                                 } else if ((rideData?.tripType ?? 1) == 3) {
                                   _controller.hitConfirmBookingApi(callBack: (String id) {
                                     _controller.isDateTimeSelected.value = false;
-                                    if (Navigator.of(context).canPop()) {
-                                      Navigator.of(context).pop();
+                                    if (_isBookedRideScheduled()) {
+                                      if (Navigator.of(context).canPop()) {
+                                        Navigator.of(context).pop();
+                                      }
+                                      _resetHomeAfterBooking();
+                                      showSuccessBookingDialog(isScheduled: true, tripId: id);
+                                    } else {
+                                      showSuccessBookingDialog(isScheduled: false, tripId: id);
                                     }
-                                    _resetHomeAfterBooking();
-                                    showSuccessBookingDialog();
                                   });
                                 }
                               }),
@@ -1431,6 +1319,17 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
     }
   }
 
+  bool _isBookedRideScheduled() {
+    final bookedData = _controller.bookingRideModel.value.data;
+    final int? bookedStatus = bookedData?.status != null
+        ? int.tryParse(bookedData!.status.toString())
+        : null;
+    return bookedData?.isScheduled == 1 ||
+        bookedData?.isScheduled == '1' ||
+        bookedData?.isScheduled == true ||
+        bookedStatus == AppConstants.statusScheduled;
+  }
+
   void _resetHomeAfterBooking() {
     _searchDropLocationController.dropAddressController.value.clear();
     _searchDropLocationController.dropLat.value = 0.0;
@@ -1442,14 +1341,44 @@ class HomeMapViewScreenState extends State<HomeMapViewScreen> {
     _myRidesHistoryScreenController.hitFetchScheduledRidesCount();
   }
 
-  void showSuccessBookingDialog() {
+  void showSuccessBookingDialog({bool isScheduled = false, String? tripId}) {
     Get.dialog(
         BookingSuccessfullDialog(
           buttonTitle: "OK",
           homeCallback: () {
-            Get.back();
-            _resetHomeAfterBooking();
-            AppCommonWidgets.showAppToast("Your ride is scheduled. Please wait");
+            if (isScheduled) {
+              Get.back();
+              _resetHomeAfterBooking();
+              AppCommonWidgets.showAppToast("Your ride is scheduled. Please wait");
+              return;
+            }
+            if (tripId != null && tripId.isNotEmpty) {
+              Navigator.pushAndRemoveUntil(
+                Get.overlayContext!,
+                MaterialPageRoute(
+                  builder: (BuildContext context) => CurrentRideDetailScreen(tripId: tripId),
+                ),
+                (route) => false,
+              );
+              return;
+            }
+            _controller.hitCustomerGetDashBoardApi(callBack: () {
+              final activeTrip = _controller.dashboardData.value.activeTrip;
+              if (activeTrip != null && activeTrip.id != null) {
+                Navigator.pushAndRemoveUntil(
+                  Get.overlayContext!,
+                  MaterialPageRoute(
+                    builder: (BuildContext context) =>
+                        CurrentRideDetailScreen(tripId: activeTrip.id.toString()),
+                  ),
+                  (route) => false,
+                );
+              } else {
+                Get.back();
+                _resetHomeAfterBooking();
+                AppCommonWidgets.showAppToast("Your ride is scheduled. Please wait");
+              }
+            });
           },
           trackOrderCallback: () {},
         ),
@@ -1590,6 +1519,192 @@ class _PromoBannerSliderState extends State<PromoBannerSlider> {
           }
         },
       )
+    );
+  }
+}
+
+class UpcomingRidesAnimatedPill extends StatefulWidget {
+  final int count;
+  final VoidCallback onTap;
+
+  const UpcomingRidesAnimatedPill({
+    super.key,
+    required this.count,
+    required this.onTap,
+  });
+
+  @override
+  State<UpcomingRidesAnimatedPill> createState() => _UpcomingRidesAnimatedPillState();
+}
+
+class _UpcomingRidesAnimatedPillState extends State<UpcomingRidesAnimatedPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnimation;
+  late final Animation<double> _glowAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.04).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+
+    _glowAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+
+    if (widget.count > 0) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant UpcomingRidesAnimatedPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.count > 0 && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    } else if (widget.count == 0 && _controller.isAnimating) {
+      _controller.stop();
+      _controller.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool hasRides = widget.count > 0;
+    const Color primaryColor = AppColors.bfprimarythemeColor2;
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final double glow = hasRides ? _glowAnimation.value : 0.0;
+          final double scale = hasRides ? _scaleAnimation.value : 1.0;
+
+          return Transform.scale(
+            scale: scale,
+            alignment: Alignment.centerLeft,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: hasRides
+                      ? primaryColor.withValues(alpha: 0.5 + 0.35 * glow)
+                      : Colors.grey.shade300,
+                  width: hasRides ? 1.5 : 1.0,
+                ),
+                boxShadow: [
+                  if (hasRides)
+                    BoxShadow(
+                      color: primaryColor.withValues(alpha: 0.20 + 0.25 * glow),
+                      blurRadius: 8 + 6 * glow,
+                      spreadRadius: 1 + 1.5 * glow,
+                      offset: const Offset(0, 2),
+                    ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Icon Circle
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: hasRides
+                          ? primaryColor.withValues(alpha: 0.12)
+                          : Colors.grey.shade100,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.directions_car_rounded,
+                        size: 15,
+                        color: hasRides ? primaryColor : Colors.grey.shade700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Label: "Upcoming Rides"
+                  Text(
+                    "Upcoming Rides",
+                    style: TextStyle(
+                      color: hasRides ? primaryColor : Colors.black87,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Counter badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    constraints: const BoxConstraints(minWidth: 18),
+                    decoration: BoxDecoration(
+                      color: hasRides ? primaryColor : Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: hasRides
+                          ? [
+                              BoxShadow(
+                                color: primaryColor.withValues(alpha: 0.4),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              )
+                            ]
+                          : [],
+                    ),
+                    child: Center(
+                      child: Text(
+                        "${widget.count}",
+                        style: TextStyle(
+                          color: hasRides ? Colors.white : Colors.grey.shade700,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+
+                  // Chevron
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 9,
+                    color: hasRides
+                        ? primaryColor.withValues(alpha: 0.8)
+                        : Colors.grey.shade400,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

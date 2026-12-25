@@ -3,6 +3,7 @@ import 'package:bookfast_customer/services/networking/api_constants.dart';
 import 'package:bookfast_customer/services/networking/api_handler.dart';
 import 'package:bookfast_customer/ui/screens/home_map_view_screen.dart';
 import 'package:bookfast_customer/ui/widgets/app_common_widgets.dart';
+import 'package:bookfast_customer/ui/widgets/trip_payment_widget.dart';
 import 'package:bookfast_customer/utils/app_colors.dart';
 import 'package:bookfast_customer/utils/app_functions.dart';
 import 'package:bookfast_customer/utils/app_network_image.dart';
@@ -33,10 +34,16 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   bool _isSubmittingRating = false;
   bool _hasRated = false;
 
+  bool _isPaymentSettled = false;
+  String? _settledMode;
+  double _settledWalletPaid = 0.0;
+  double _settledCashPaid = 0.0;
+
   @override
   void initState() {
     super.initState();
     _tripDetail = widget.tripDetail;
+    _syncSettledPaymentFromTrip(_tripDetail);
     if (_tripDetail == null || _tripDetail?.pickupAddress == null) {
       _fetchTripDetail();
     }
@@ -61,6 +68,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
       if ((model.success ?? 0) == 1 && model.data != null) {
         setState(() {
           _tripDetail = model.data;
+          _syncSettledPaymentFromTrip(model.data);
         });
       }
     } catch (e) {
@@ -70,6 +78,30 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _syncSettledPaymentFromTrip(TripDetailData? detail) {
+    if (detail == null) return;
+    final pd = detail.paymentDetail;
+    if (pd?.paymentSettled == true) {
+      _isPaymentSettled = true;
+      _settledMode = pd?.customerPaymentMode;
+      _settledWalletPaid = pd?.walletPaid ?? 0.0;
+      _settledCashPaid = pd?.cashPaid ?? 0.0;
+    } else if (detail.paymentMethod == 1 ||
+        detail.paymentMethod == '1' ||
+        detail.paymentMethod == 2 ||
+        detail.paymentMethod == '2') {
+      _isPaymentSettled = true;
+      _settledMode = (detail.paymentMethod == 2 || detail.paymentMethod == '2')
+          ? 'wallet_and_cash'
+          : 'wallet';
+    }
+  }
+
+  double get _totalFareAmount {
+    final parsed = double.tryParse(_tripDetail?.total?.toString() ?? '0') ?? 0.0;
+    return parsed < 0 ? 0.0 : parsed;
   }
 
   Future<void> _submitRating() async {
@@ -204,6 +236,11 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
 
                     const SizedBox(height: 16),
 
+                    // ── 2.5 Payment Method Selection (Wallet + Remaining Cash / Direct Cash) ──
+                    _buildPaymentSelectionCard(),
+
+                    const SizedBox(height: 16),
+
                     // ── 3. Driver & Vehicle Info ──
                     _buildDriverCard(),
 
@@ -259,7 +296,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -302,12 +339,23 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     );
   }
 
+  String _getPaymentBadgeLabel() {
+    final mode = _settledMode ?? _tripDetail?.paymentDetail?.customerPaymentMode;
+    if (mode == 'wallet') return "Paid via Wallet";
+    if (mode == 'wallet_and_cash') return "Wallet + Cash";
+    if (mode == 'cash') return "Direct Cash";
+
+    final pm = _tripDetail?.paymentMethod;
+    if (pm == 2 || pm == '2') return "Wallet + Cash";
+    if (pm == 1 || pm == '1') return "Online / Wallet";
+    if (pm == 0 || pm == '0') return "Cash on Drop";
+    return "Select Payment";
+  }
+
   Widget _buildFareSummaryCard() {
     final totalFare = _tripDetail?.total ?? '0';
     final distance = _tripDetail?.distance ?? '';
-    final paymentMethod = (_tripDetail?.paymentMethod == 1 || _tripDetail?.paymentMethod == '1')
-        ? "Cash on Drop"
-        : "Paid Online";
+    final paymentMethod = _getPaymentBadgeLabel();
 
     return Container(
       width: double.infinity,
@@ -317,7 +365,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -390,6 +438,36 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     );
   }
 
+  Widget _buildPaymentSelectionCard() {
+    final int? tripIdInt = int.tryParse(widget.tripId) ?? _tripDetail?.id;
+    if (tripIdInt == null) return const SizedBox.shrink();
+
+    return TripPaymentCard(
+      tripId: tripIdInt,
+      tripLabel: widget.tripId.isNotEmpty ? widget.tripId : tripIdInt.toString(),
+      totalFare: _totalFareAmount,
+      initialPaymentSettled: _isPaymentSettled,
+      initialSettledMode: _settledMode,
+      initialWalletPaid: _settledWalletPaid,
+      initialCashPaid: _settledCashPaid,
+      onPaymentSuccess: ({
+        required mode,
+        required walletPaid,
+        required remainingCash,
+        required updatedWallet,
+      }) {
+        if (!mounted) return;
+        setState(() {
+          _isPaymentSettled = true;
+          _settledMode = mode;
+          _settledWalletPaid = walletPaid;
+          _settledCashPaid = remainingCash;
+          _tripDetail?.paymentMethod = mode == 'wallet' ? 1 : (mode == 'wallet_and_cash' ? 2 : 0);
+        });
+      },
+    );
+  }
+
   Widget _buildTripStatItem({
     required IconData icon,
     required String label,
@@ -434,7 +512,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -526,7 +604,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -603,7 +681,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),

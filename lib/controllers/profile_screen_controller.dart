@@ -72,6 +72,20 @@ class ProfileScreenController extends GetxController{
        // profilePicUrl.value = model.data?.profilePicture ?? '';
         profilePicUrl.value = AppFunctions.getImagePath(model.data?.profilePicture ?? '');
 
+        if (model.data?.wallet != null) {
+          try {
+            String? rawUser = await SessionManager.getUserData();
+            if (rawUser != null && rawUser.isNotEmpty) {
+              Map<String, dynamic> userMap = json.decode(rawUser);
+              if (userMap["data"] != null && userMap["data"] is Map) {
+                userMap["data"]["wallet"] = model.data!.wallet;
+              } else {
+                userMap["wallet"] = model.data!.wallet;
+              }
+              await SessionManager.setUserData(json.encode(userMap));
+            }
+          } catch (_) {}
+        }
 
         callBack();
       }

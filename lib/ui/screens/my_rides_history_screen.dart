@@ -22,10 +22,12 @@ import '../../handlers/session_handler/session_manager.dart';
 import '../../models/trip_histroy_model.dart';
 import '../widgets/app_common_widgets.dart';
 import '../widgets/app_container_widget.dart';
+import '../widgets/trip_payment_widget.dart';
 import 'home_map_view_screen.dart';
 
 class MyRidesHistoryScreen extends StatefulWidget {
-  const MyRidesHistoryScreen({super.key});
+  final bool onlyScheduled;
+  const MyRidesHistoryScreen({super.key, this.onlyScheduled = false});
 
   @override
   State<MyRidesHistoryScreen> createState() => _MyRidesHistoryScreenState();
@@ -38,9 +40,13 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
   @override
   void initState() {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
+      _controller.selectedStatus.value = 0;
       _controller.scrollController = ScrollController();
       _controller.addScrollListener();
-      _controller.hitTripHistory(callBack: () {});
+      _controller.hitTripHistory(
+        callBack: () {},
+        limit: widget.onlyScheduled ? 50 : 20,
+      );
 
       final bannerController = Get.put(BannerManagerController());
       bannerController.initSocket();
@@ -58,7 +64,10 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
     _controller.myRides.clear();
     _controller.currentPage.value = 1;
     _controller.hasMore.value = true;
-    _controller.hitTripHistory(callBack: () {});
+    _controller.hitTripHistory(
+      callBack: () {},
+      limit: widget.onlyScheduled ? 50 : 20,
+    );
   }
 
   @override
@@ -73,7 +82,7 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
           body: Column(
             children: [
               CommonAppBar(
-                titleText: AppStrings.strMyRides,
+                titleText: widget.onlyScheduled ? 'Upcoming Rides' : AppStrings.strMyRides,
                 isTitleCenter: false,
                 titleTextColor: Colors.black87,
                 backgroundColor: Colors.transparent,
@@ -86,34 +95,41 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
               ),
               
               // Status Tabs (Pill shaped)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [
-                      _statusButton('All Trips', 0),
-                      _statusButton('Accepted', 1),
-                      _statusButton('Started', 3),
-                      _statusButton('Completed', 4),
-                      _statusButton('Cancelled', 5)
-                    ],
+              if (!widget.onlyScheduled)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _statusButton('All Trips', 0),
+                        _statusButton('Accepted', 1),
+                        _statusButton('Started', 3),
+                        _statusButton('Completed', 4),
+                        _statusButton('Cancelled', 5)
+                      ],
+                    ),
                   ),
                 ),
-              ),
 
               // Rides List
               Expanded(
                 child: Obx(() {
-                  var rideList = _controller.selectedStatus.value == 0
+                  var rideList = widget.onlyScheduled
                       ? _controller.myRides
-                      : _controller.myRides
-                          .where((ride) => (ride.status ?? -1) == _controller.selectedStatus.value)
-                          .toList();
+                          .where(MyRidesHistoryScreenController.isUpcomingScheduledRide)
+                          .toList()
+                      : (_controller.selectedStatus.value == 0
+                          ? _controller.myRides
+                          : _controller.myRides
+                              .where((ride) => (ride.status ?? -1) == _controller.selectedStatus.value)
+                              .toList());
 
                   if (rideList.isEmpty && !_controller.hasMore.value && !_controller.isLoading.value) {
-                    return AppCommonWidgets.noDataWidget(text: 'No rides found');
+                    return AppCommonWidgets.noDataWidget(
+                      text: widget.onlyScheduled ? 'No upcoming scheduled rides found' : 'No rides found',
+                    );
                   }
 
                   return RefreshIndicator(
@@ -146,12 +162,45 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
     );
   }
 
+  String _getRidePaymentLabel(TripHistoryListData ride) {
+    final mode = ride.paymentDetail?.customerPaymentMode;
+    if (mode == 'wallet') return "Paid via Wallet";
+    if (mode == 'wallet_and_cash') return "Wallet + Cash";
+    if (mode == 'cash') return "Direct Cash";
+
+    final pm = ride.paymentMethod;
+    if (pm == 2 || pm == '2') return "Wallet + Cash";
+    if (pm == 1 || pm == '1') return "Paid Online / Wallet";
+    if (pm == 0 || pm == '0') return "Cash";
+    return "Pending";
+  }
+
+  bool _canPayOrUpdateRide(TripHistoryListData ride) {
+    if (ride.status != 4 || ride.id == null) return false;
+    final pd = ride.paymentDetail;
+    if (pd?.paymentSettled == true) return false;
+    if ((pd?.walletPaid ?? 0) > 0 || (pd?.cashPaid ?? 0) > 0) return false;
+    if (pd?.customerPaymentMode != null && pd!.customerPaymentMode!.isNotEmpty) {
+      return false;
+    }
+    if (ride.paymentMethod == 0 ||
+        ride.paymentMethod == '0' ||
+        ride.paymentMethod == 1 ||
+        ride.paymentMethod == '1' ||
+        ride.paymentMethod == 2 ||
+        ride.paymentMethod == '2') {
+      return false;
+    }
+    return true;
+  }
+
   // Modern Ride Card UI
   Widget _buildModernRideCard(TripHistoryListData ride) {
     bool showActionButtons = [0, 1, 6, 7, 8, 9].contains(ride.status);
     bool showTrackButton = (ride.status == 1 || ride.status == 3);
     bool hasRated = (ride.customerRating != null && (ride.customerRating ?? 0) > 0);
     bool canRate = (ride.status == 4 && !hasRated);
+    bool canPay = _canPayOrUpdateRide(ride);
 
     return Container(
       decoration: BoxDecoration(
@@ -297,6 +346,22 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
                     ),
                   ],
                 ),
+                if (ride.status == 4) ...[
+                  const SizedBox(height: 8),
+                  _pricingRow("Payment Status", _getRidePaymentLabel(ride)),
+                  if ((ride.paymentDetail?.walletPaid ?? 0) > 0)
+                    _pricingRow(
+                      "Paid via Wallet",
+                      "₹${ride.paymentDetail!.walletPaid!.toStringAsFixed(2)}",
+                      isDiscount: true,
+                    ),
+                  if ((ride.paymentDetail?.cashPaid ?? 0) > 0 &&
+                      ride.paymentDetail?.paymentSettled == true)
+                    _pricingRow(
+                      "Cash to Pay / Paid",
+                      "₹${ride.paymentDetail!.cashPaid!.toStringAsFixed(2)}",
+                    ),
+                ],
               ],
             ),
           ),
@@ -306,11 +371,35 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
             _buildRatedSection(ride),
 
           // Action Buttons
-          if (showActionButtons || showTrackButton || canRate)
+          if (showActionButtons || showTrackButton || canRate || canPay)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
+                  if (canPay)
+                    Expanded(
+                      child: _actionButton(
+                        "Pay Now",
+                        () {
+                          final double fare = double.tryParse(ride.total?.toString() ?? '0') ?? 0.0;
+                          showTripPaymentBottomSheet(
+                            context: context,
+                            tripId: ride.id!,
+                            tripLabel: ride.id.toString(),
+                            totalFare: fare,
+                            onPaid: () {
+                              _controller.hitTripHistory(
+                                callBack: () {},
+                                showLoader: false,
+                                limit: widget.onlyScheduled ? 50 : 20,
+                              );
+                            },
+                          );
+                        },
+                        outline: canRate,
+                      ),
+                    ),
+                  if (canPay && canRate) const SizedBox(width: 10),
                   if (canRate)
                     Expanded(
                       child: _actionButton("⭐ Rate Ride", () {
@@ -346,7 +435,7 @@ class _MyRidesHistoryScreenState extends State<MyRidesHistoryScreen> {
               ),
             ),
           
-          if (!showActionButtons && !showTrackButton && !canRate && !hasRated)
+          if (!showActionButtons && !showTrackButton && !canRate && !hasRated && !canPay)
             const SizedBox(height: 8),
         ],
       ),

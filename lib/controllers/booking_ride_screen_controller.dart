@@ -144,7 +144,43 @@ class BookingRideScreenController extends GetxController {
     });
   }
 
+  bool isVehicleDisabled(int vehicleId) {
+    final list = dashboardData.value.vehicleTypes;
+    if (list != null && list.isNotEmpty) {
+      for (var v in list) {
+        if (v.id == vehicleId) {
+          return v.status == 0;
+        }
+      }
+      final configName = vehicleConfigMap[vehicleId]?["name"]?.toString().toLowerCase().trim();
+      if (configName != null) {
+        for (var v in list) {
+          if (v.vehicleType != null && v.vehicleType!.toLowerCase().trim() == configName) {
+            return v.status == 0;
+          }
+        }
+      }
+    }
+    return vehicleConfigMap[vehicleId]?["comingSoon"] == true;
+  }
+
+  void ensureValidVehicleSelected() {
+    if (isVehicleDisabled(selectedVehicleTypeIndex.value)) {
+      final preferredOrder = [1, 2, 3, 4, 5, 6];
+      for (var id in preferredOrder) {
+        if (!isVehicleDisabled(id)) {
+          selectedVehicleTypeIndex.value = id;
+          return;
+        }
+      }
+    }
+  }
+
   void selectVehicleType(int index) {
+    if (isVehicleDisabled(index)) {
+      AppCommonWidgets.showAppToast("Coming soon...");
+      return;
+    }
     selectedVehicleTypeIndex.value = index;
   }
 
@@ -647,6 +683,7 @@ class BookingRideScreenController extends GetxController {
       endPoint: ApiConstants.apiCustomerConfirmBooking,
       addAuthorization: true,
     );
+
     
     bookingRideModel.value = BookingRideModel.fromJson(response);
     if (bookingRideModel.value.success == 1) {
@@ -656,13 +693,8 @@ class BookingRideScreenController extends GetxController {
       }
     } else {
       if (bookingRideModel.value.message != null) {
-        AppFunctions.openDialog(CommonAlertDialog(
-          description: bookingRideModel.value.message ?? '',
-          okCallback: () {
-            Get.back();
-          },
-        ));
-        // AppCommonWidgets.showAppToast(bookingRideModel.value.message ?? '');
+        AppCommonWidgets.showAppToast(bookingRideModel.value.message ?? '');
+        Get.back();  
       }
     }
   }
@@ -722,6 +754,7 @@ class BookingRideScreenController extends GetxController {
 
       if (model.success == 1 && model.data != null) {
         dashboardData.value = model.data!;
+        ensureValidVehicleSelected();
 
         if (mapController != null) {
           mapController!.animateCamera(
@@ -740,14 +773,16 @@ class BookingRideScreenController extends GetxController {
         }
 
         /// Update vehicle list
-
-          // model.data!.vehicleTypes?.forEach((v) {
-          //   vehicleList.add({
-          //     ...?vehicleConfigMap[v.id],
-          //     "id": v.id,
-          //     "comingSoon": (v.status == 1)?false:true
-          //   });
-          // });
+        vehicleList.clear();
+        model.data!.vehicleTypes?.forEach((v) {
+          if (v.id != null) {
+            vehicleList.add({
+              ...?vehicleConfigMap[v.id],
+              "id": v.id,
+              "comingSoon": v.status == 0,
+            });
+          }
+        });
 
         /// App update check
         if (model.data?.appUpdate != null) {
@@ -783,14 +818,14 @@ class BookingRideScreenController extends GetxController {
         final int? tripStatus = activeTrip?.status != null
             ? int.tryParse(activeTrip!.status.toString())
             : null;
-        final bool isScheduledTrip = (activeTrip?.isScheduled ?? 0) == 1;
-        final bool isSearchingForDriver = (activeTrip?.driverId == null) || (tripStatus == 0);
+        final bool isScheduledTrip = (activeTrip?.isScheduled ?? 0) == 1 ||
+            tripStatus == AppConstants.statusScheduled;
         if (activeTrip != null &&
             activeTrip.id != null &&
-            tripStatus != 5 &&
-            tripStatus != 4 &&
-            !isScheduledTrip &&
-            !isSearchingForDriver) {
+            tripStatus != AppConstants.statusCompleted &&
+            tripStatus != AppConstants.statusCancelled &&
+            tripStatus != AppConstants.statusMissed &&
+            !isScheduledTrip) {
           Navigator.pushAndRemoveUntil(
             Get.overlayContext!,
             MaterialPageRoute(

@@ -69,6 +69,10 @@ class DashBoardData {
   List<VehicleTypeModel>? vehicleTypes;
   List<NearbyDriver>? nearbyDrivers;
   List<PromotionalBannerData>? promotionalBanners;
+
+  List<VehicleTypeModel>? get vehiclesList => vehicleTypes;
+  set vehiclesList(List<VehicleTypeModel>? value) => vehicleTypes = value;
+
   DashBoardData({
     this.appUpdate,
     this.activeTrip,
@@ -76,22 +80,33 @@ class DashBoardData {
     this.nearbyDrivers,
     this.promotionalBanners,
     this.vehicleTypes,
-  });
+    List<VehicleTypeModel>? vehiclesList,
+  }) {
+    if (vehiclesList != null && vehicleTypes == null) {
+      vehicleTypes = vehiclesList;
+    }
+  }
 
-  factory DashBoardData.fromJson(Map<String, dynamic> json) => DashBoardData(
-    appUpdate: json["appUpdate"] == null ? null : AppUpdate.fromJson(json["appUpdate"]),
-    activeTrip: json["activeTrip"] == null ? null : ActiveTrip.fromJson(json["activeTrip"]),
-    helplineNumber: json["helpline_number"],
-    vehicleTypes: json["vehicleTypes"] == null ? [] : List<VehicleTypeModel>.from(json["vehicleTypes"]!.map((x) => VehicleTypeModel.fromJson(x))),
-    nearbyDrivers: json["nearbyDrivers"] == null ? [] : List<NearbyDriver>.from(json["nearbyDrivers"]!.map((x) => NearbyDriver.fromJson(x))),
-    promotionalBanners: json["promotionalBanners"] == null ? [] : List<PromotionalBannerData>.from(json["promotionalBanners"]!.map((x) => PromotionalBannerData.fromJson(x))),
-  );
+  factory DashBoardData.fromJson(Map<String, dynamic> json) {
+    final rawVehicleTypes = json["vehicleTypes"] ?? json["vehiclesList"] ?? json["vehicle_types"];
+    return DashBoardData(
+      appUpdate: json["appUpdate"] == null ? null : AppUpdate.fromJson(json["appUpdate"]),
+      activeTrip: json["activeTrip"] == null ? null : ActiveTrip.fromJson(json["activeTrip"]),
+      helplineNumber: json["helpline_number"],
+      vehicleTypes: rawVehicleTypes == null
+          ? []
+          : List<VehicleTypeModel>.from((rawVehicleTypes as List).map((x) => VehicleTypeModel.fromJson(x))),
+      nearbyDrivers: json["nearbyDrivers"] == null ? [] : List<NearbyDriver>.from(json["nearbyDrivers"]!.map((x) => NearbyDriver.fromJson(x))),
+      promotionalBanners: json["promotionalBanners"] == null ? [] : List<PromotionalBannerData>.from(json["promotionalBanners"]!.map((x) => PromotionalBannerData.fromJson(x))),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     "appUpdate": appUpdate?.toJson(),
     "activeTrip": activeTrip?.toJson(),
     "helpline_number": helplineNumber,
-    "vehicleTypes": vehicleTypes,
+    "vehicleTypes": vehicleTypes == null ? [] : List<dynamic>.from(vehicleTypes!.map((x) => x.toJson())),
+    "vehiclesList": vehicleTypes == null ? [] : List<dynamic>.from(vehicleTypes!.map((x) => x.toJson())),
     "nearbyDrivers": nearbyDrivers == null ? [] : List<dynamic>.from(nearbyDrivers!.map((x) => x.toJson())),
     "promotionalBanners": promotionalBanners == null ? [] : List<dynamic>.from(promotionalBanners!.map((x) => x.toJson())),
   };

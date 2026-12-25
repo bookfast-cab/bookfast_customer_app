@@ -20,8 +20,10 @@ class ProfileModel {
   });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) => ProfileModel(
-    success: json["success"],
-    message: json["message"],
+    success: json["success"] is bool
+        ? json["success"]
+        : (json["success"] == 1 || json["success"] == "1"),
+    message: json["message"]?.toString(),
     data: json["data"] == null ? null : ProfileData.fromJson(json["data"]),
   );
 
@@ -44,7 +46,7 @@ class ProfileData {
   String? email;
   String? profilePicture;
   int? status;
-  int? wallet;
+  double? wallet;
   dynamic gender;
   String? referralCode;
   dynamic referedBy;
@@ -87,7 +89,7 @@ class ProfileData {
     email: json["email"],
     profilePicture: json["profile_picture"],
     status: json["status"],
-    wallet: json["wallet"],
+    wallet: (json["wallet"] as num?)?.toDouble() ?? double.tryParse(json["wallet"]?.toString() ?? ''),
     gender: json["gender"],
     referralCode: json["referral_code"],
     referedBy: json["refered_by"],

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:bookfast_customer/controllers/booking_ride_screen_controller.dart';
 import 'package:bookfast_customer/controllers/search_drop_location_screen_controller.dart';
 import 'package:bookfast_customer/ui/dialogs/common_alert_dialog.dart';
 import 'package:bookfast_customer/ui/widgets/app_base_screen.dart';
@@ -12,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_datetime_picker_plus/flutter_datetime_picker_plus.dart';
 import 'package:get/get.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:google_places_flutter/google_places_flutter.dart';
+import 'package:bookfast_customer/ui/widgets/custom_google_places_auto_complete_text_field.dart';
 import 'package:google_places_flutter/model/prediction.dart';
 import '../../services/networking/api_constants.dart';
 import '../../utils/app_constants.dart';
@@ -35,7 +36,22 @@ class _SearchDropLocationScreenState extends State<SearchDropLocationScreen> {
   @override
   void initState() {
     if (_controller.pickAddressController.value.text.isEmpty) {
-      _controller.getCurrentLocation(null);
+      if (Get.isRegistered<BookingRideScreenController>()) {
+        final booking = Get.find<BookingRideScreenController>();
+        if (booking.currentAddress.value.isNotEmpty && booking.currentPosition.value != null) {
+          _controller.pickAddressController.value.text = booking.currentAddress.value;
+          _controller.pickAddressText.value = booking.currentAddress.value;
+          _controller.pickLat.value = booking.currentPosition.value!.latitude;
+          _controller.pickLng.value = booking.currentPosition.value!.longitude;
+          _controller.isPickLocationSelected.value = true;
+        } else {
+          _controller.getCurrentLocation(null);
+        }
+      } else {
+        _controller.getCurrentLocation(null);
+      }
+    } else {
+      _controller.isPickLocationSelected.value = true;
     }
     /// Preselect Pickup DateTime (+25 min)
     if (_controller.onwardDateTime.value == null) {
@@ -125,7 +141,7 @@ class _SearchDropLocationScreenState extends State<SearchDropLocationScreen> {
                                     Row(
                                       children: [
                                         Expanded(
-                                          child: GooglePlaceAutoCompleteTextField(
+                                          child: CustomGooglePlaceAutoCompleteTextField(
                                             containerHorizontalPadding: 0,
                                             containerVerticalPadding: 0,
                                             focusNode: _controller.pickLocationFocusNode,
@@ -147,12 +163,11 @@ class _SearchDropLocationScreenState extends State<SearchDropLocationScreen> {
                                               ),
                                               border: InputBorder.none,
                                             ),
-                                            debounceTime: 800,
+                                            debounceTime: 400,
                                             isLatLngRequired: true,
                                             getPlaceDetailWithLatLng: (Prediction prediction) {},
                                             itemClick: (Prediction prediction) async {
                                               await _controller.onPickLocationSearchClick(prediction);
-                                              await _controller.getCurrentLocation(prediction);
                                               _controller.pickLocationFocusNode.unfocus();
                                             },
                                             itemBuilder: (context, index, Prediction prediction) {
@@ -191,7 +206,7 @@ class _SearchDropLocationScreenState extends State<SearchDropLocationScreen> {
                                     
                                     // Drop Off Field
                                     if (!_controller.isFromBookingScreen.value)
-                                      GooglePlaceAutoCompleteTextField(
+                                      CustomGooglePlaceAutoCompleteTextField(
                                         containerHorizontalPadding: 0,
                                         containerVerticalPadding: 0,
                                         focusNode: _controller.dropLocationFocusNode,
@@ -213,7 +228,7 @@ class _SearchDropLocationScreenState extends State<SearchDropLocationScreen> {
                                           ),
                                           border: InputBorder.none,
                                         ),
-                                        debounceTime: 800,
+                                        debounceTime: 400,
                                         isLatLngRequired: true,
                                         getPlaceDetailWithLatLng: (Prediction prediction) {},
                                         itemClick: (Prediction prediction) {

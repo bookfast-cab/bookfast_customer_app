@@ -57,7 +57,7 @@ class UserModelData {
   dynamic email;
   String? profilePicture;
   int? status;
-  int? wallet;
+  double? wallet;
   dynamic gender;
   String? referralCode;
   dynamic referedBy;
@@ -104,7 +104,7 @@ class UserModelData {
     email: json["email"],
     profilePicture: json["profile_picture"],
     status: json["status"],
-    wallet: json["wallet"],
+    wallet: (json["wallet"] as num?)?.toDouble() ?? double.tryParse(json["wallet"]?.toString() ?? ''),
     gender: json["gender"],
     referralCode: json["referral_code"],
     referedBy: json["refered_by"],

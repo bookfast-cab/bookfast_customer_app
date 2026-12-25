@@ -151,14 +151,20 @@ class _AppDrawerState extends State<AppDrawer> {
                 Navigator.pop(context);
                 Get.to(() => const MyProfileScreen());
               }),
-              // _listTile(4, Icons.account_balance_wallet_outlined, 'Wallet', () {
-              //   _controller.selectItem(4);
-              //   Get.to(const WalletScreen());
-              // }),
+              _listTile(4, Icons.account_balance_wallet_outlined, 'Wallet', () {
+                _controller.selectItem(4);
+                Navigator.pop(context);
+                Get.to(() => const WalletScreen());
+              }),
               _listTile(5, Icons.notifications_none, 'Notification', () {
                 _controller.selectItem(5);
                 Navigator.pop(context);
                 Get.to(() => const NotificationScreen());
+              }),
+              _listTile(6, Icons.card_giftcard_rounded, 'Refer & Earn', () {
+                _controller.selectItem(6);
+                Navigator.pop(context);
+                Get.to(() => const ReferAndEarnScreen());
               }),
               // _listTile(6, Icons.bookmark_outline_outlined, 'Rewards', () {
               //   _controller.selectItem(6);

@@ -330,6 +330,7 @@
 //     final tripHistoryModel = tripHistoryModelFromJson(jsonString);
 
 import 'dart:convert';
+import 'package:bookfast_customer/models/trip_detail_model.dart';
 
 TripHistoryModel tripHistoryModelFromJson(String str) => TripHistoryModel.fromJson(json.decode(str));
 
@@ -424,6 +425,8 @@ class TripHistoryListData {
   String? extraTimeCharge;
   dynamic outstationPackageId;
   dynamic pendingAmount;
+  int? paymentReceived;
+  PaymentDetail? paymentDetail;
   double? customerRating;
   String? customerFeedback;
 
@@ -488,6 +491,8 @@ class TripHistoryListData {
     this.extraTimeCharge,
     this.outstationPackageId,
     this.pendingAmount,
+    this.paymentReceived,
+    this.paymentDetail,
     this.customerRating,
     this.customerFeedback,
   });
@@ -553,6 +558,10 @@ class TripHistoryListData {
     extraTimeCharge: json["extra_time_charge"],
     outstationPackageId: json["outstationPackageId"],
     pendingAmount: json["pendingAmount"],
+    paymentReceived: json["paymentReceived"] is int
+        ? json["paymentReceived"]
+        : int.tryParse(json["paymentReceived"]?.toString() ?? ''),
+    paymentDetail: _parsePaymentDetail(json["paymentDetail"]),
     customerRating: json["driver_rating"] != null
         ? double.tryParse(json["driver_rating"].toString())
         : null,
@@ -620,9 +629,33 @@ class TripHistoryListData {
     "extra_time_charge": extraTimeCharge,
     "outstationPackageId": outstationPackageId,
     "pendingAmount": pendingAmount,
+    "paymentReceived": paymentReceived,
+    "paymentDetail": paymentDetail?.toJson(),
     "driver_rating": customerRating,
     "driver_feedback": customerFeedback,
   };
+
+  static PaymentDetail? _parsePaymentDetail(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Map<String, dynamic>) {
+      return PaymentDetail.fromJson(raw);
+    }
+    if (raw is Map) {
+      return PaymentDetail.fromJson(Map<String, dynamic>.from(raw));
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = json.decode(raw);
+        if (decoded is Map<String, dynamic>) {
+          return PaymentDetail.fromJson(decoded);
+        }
+        if (decoded is Map) {
+          return PaymentDetail.fromJson(Map<String, dynamic>.from(decoded));
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
 }
 
 class Pagination {
